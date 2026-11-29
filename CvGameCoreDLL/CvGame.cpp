@@ -2266,6 +2266,11 @@ int g_iDiplomacyRequests = 0;	// diplomacy screens asked for: see CvDiploParamet
 // and it has not drawn for this long.
 static const DWORD AUTOPLAY_FRAME_MS = 1000;
 
+// The same while the autoplay is hidden (isAutoplayHidden()). The exe still has to get the
+// thread now and then: it is the exe that reads the keyboard and answers Windows, and a window
+// that has not answered for five seconds is marked as not responding.
+static const DWORD AUTOPLAY_HIDDEN_FRAME_MS = 4000;
+
 enum SliceWaitTypes
 {
 	SLICE_WAIT_NONE,
@@ -2356,11 +2361,55 @@ bool CvGame::isAIAttacksShown() const
 }
 
 
+//
+// A game that plays by itself has nobody to draw for. That is so while the autoplay counter runs
+// (CvGame::setAIAutoPlay(): a mod may use it to play a scenario up to the turn its player starts
+// on, with the map not on show at all) and in a game started with Autorun. Each time update()
+// returns the exe draws a frame, and a frame costs the more the more there is on the map: a
+// sixth of a second early in the seeded huge game, a third of one late in it. While the autoplay
+// is hidden update() returns for that less often (AUTOPLAY_HIDDEN_FRAME_MS in place of
+// AUTOPLAY_FRAME_MS). What the DLL tells the exe about the units and the plots is not held back,
+// so whatever frame is drawn is of the game as it stands, and the first one after the autoplay
+// needs nothing made again.
+//
+// The autoplay is hidden unless it is asked to be shown: by AUTOPLAY_SHOWN=1, or from Python
+// by CyGame.setAutoplayShown(), with which a mod can give its player a checkbox or a key to
+// watch. Hidden is the usual choice for Rhye's and Fall of Civilization (RFC) mods, which
+// autoplay up to the turn their player starts on. The choice is the player's, not the game's:
+// it lasts until it is set again or the program ends, and is not in the saved game. It is not
+// one of the exe's graphic options, because the exe throws away a profile written with another
+// number of them: one more would cost a player every saved option, and again on going back to
+// a DLL without it.
+//
+static int s_iAutoplayShown = -1;	// not asked yet: AUTOPLAY_SHOWN
+
+bool CvGame::isAutoplayShown() const
+{
+	if (s_iAutoplayShown == -1)
+	{
+		s_iAutoplayShown = ((GC.getDefineINT("AUTOPLAY_SHOWN") != 0) ? 1 : 0);
+	}
+
+	return (s_iAutoplayShown != 0);
+}
+
+void CvGame::setAutoplayShown(bool bShown)
+{
+	s_iAutoplayShown = (bShown ? 1 : 0);
+}
+
+bool CvGame::isAutoplayHidden() const
+{
+	return (((m_iAIAutoPlay > 0) || gDLL->GetAutorun()) && !isAutoplayShown());
+}
+
+
 int CvGame::nextSliceWait(bool bNewGameTurn, int iStartRequests, int iPasses, DWORD uiStartTime)
 {
 	static int iStock = -1;
 	static int iFrameMs = -1;
 	static int iAutoplayFrameMs = AUTOPLAY_FRAME_MS;
+	static int iHiddenFrameMs = AUTOPLAY_HIDDEN_FRAME_MS;
 
 	if (iStock == -1)
 	{
@@ -2369,6 +2418,10 @@ int CvGame::nextSliceWait(bool bNewGameTurn, int iStartRequests, int iPasses, DW
 		if (GC.getDefineINT("AUTOPLAY_FRAME_MS") > 0)
 		{
 			iAutoplayFrameMs = GC.getDefineINT("AUTOPLAY_FRAME_MS");
+		}
+		if (GC.getDefineINT("AUTOPLAY_HIDDEN_FRAME_MS") > 0)
+		{
+			iHiddenFrameMs = GC.getDefineINT("AUTOPLAY_HIDDEN_FRAME_MS");
 		}
 	}
 
@@ -2389,7 +2442,7 @@ int CvGame::nextSliceWait(bool bNewGameTurn, int iStartRequests, int iPasses, DW
 
 	const DWORD uiElapsed = GetTickCount() - uiStartTime;
 
-	if (bNewGameTurn && (uiElapsed >= (DWORD)iAutoplayFrameMs))
+	if (bNewGameTurn && (uiElapsed >= (DWORD)(isAutoplayHidden() ? iHiddenFrameMs : iAutoplayFrameMs)))
 	{
 		return SLICE_WAIT_GAME_TURN;
 	}

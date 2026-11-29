@@ -130,6 +130,8 @@ void CyGamePythonInterface()
 
 		.def("getAIAutoPlay", &CyGame::getAIAutoPlay)
 		.def("setAIAutoPlay", &CyGame::setAIAutoPlay)
+		.def("isAutoplayShown", &CyGame::isAutoplayShown, "bool () - whether a game that plays by itself is drawn at the stock rate")
+		.def("setAutoplayShown", &CyGame::setAutoplayShown, "void (bool bShown) - draw a game that plays by itself at the stock rate, or (the default) only every few seconds")
 
 		.def("isScoreDirty", &CyGame::isScoreDirty, "bool ()")
 		.def("setScoreDirty", &CyGame::setScoreDirty)

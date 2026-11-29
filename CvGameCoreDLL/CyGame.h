@@ -140,6 +140,8 @@ public:
 
 	int getAIAutoPlay() const;
 	void setAIAutoPlay(int iNewValue);
+	bool isAutoplayShown() const;
+	void setAutoplayShown(bool bShown);
 
 	bool isScoreDirty() const;
 	void setScoreDirty(bool bNewValue);
