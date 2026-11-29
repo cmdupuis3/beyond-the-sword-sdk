@@ -3,6 +3,7 @@
 | Optimization | Tier | Scales with map size | Scales with game era | Value |
 | --- | --- | --- | --- | --- |
 | [AI turns do not wait for the screen](turn-passes-without-waiting.md) | 1 | flat | const | very high |
+| [Autoplay hidden](autoplay-hidden.md) | 1 | flat | const | high |
 | [Danger scans ruled out by a team index](danger-scans.md) | 1 | not measured | late | high |
 | [Link-time optimisation](link-time-optimisation.md) | 1 | not measured | const | high |
 | [Profile-guided optimisation](profile-guided-optimisation.md) | 1 | grows | const | high |
