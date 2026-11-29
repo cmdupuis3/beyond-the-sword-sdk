@@ -28,7 +28,8 @@ move or fight is being shown, so the window does not repaint in a long turn;
 `TURN_LOOP_FRAME_MS` draws a frame every so many milliseconds, at about a fifth of a second
 each. A popup raised during the other players' turns appears when they are over. With no
 human player the exe draws at the end of a game turn once a second has passed
-(`AUTOPLAY_FRAME_MS`, in milliseconds).
+(`AUTOPLAY_FRAME_MS`, in milliseconds). While the autoplay is hidden it is four seconds:
+see [Autoplay hidden](autoplay-hidden.md).
 
 ## Measured
 Seeded games, all players AI, time for the turns, same state hash on every turn.
