@@ -546,6 +546,17 @@ void CyGame::setAIAutoPlay(int iNewValue)
 		m_pGame->setAIAutoPlay(iNewValue);
 }
 
+bool CyGame::isAutoplayShown() const
+{
+	return (NULL != m_pGame ? m_pGame->isAutoplayShown() : false);
+}
+
+void CyGame::setAutoplayShown(bool bShown)
+{
+	if (m_pGame)
+		m_pGame->setAutoplayShown(bShown);
+}
+
 bool CyGame::isScoreDirty() const
 {
 	return m_pGame ? m_pGame->isScoreDirty() : false;
