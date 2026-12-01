@@ -697,7 +697,7 @@ bool CvDeal::startTrade(TradeData trade, PlayerTypes eFromPlayer, PlayerTypes eT
 		GET_TEAM(GET_PLAYER(eToPlayer).getTeam()).setHasTech(((TechTypes)trade.m_iData), true, eToPlayer, true, true);
 		GET_TEAM(GET_PLAYER(eToPlayer).getTeam()).setNoTradeTech(((TechTypes)trade.m_iData), true);
 
-		for (iI = 0; iI < MAX_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -757,7 +757,7 @@ bool CvDeal::startTrade(TradeData trade, PlayerTypes eFromPlayer, PlayerTypes eT
 			}
 		}
 
-		for (iI = 0; iI < MAX_PLAYERS; iI++) 
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS)) 
 		{ 
 			if (GET_PLAYER((PlayerTypes)iI).isAlive()) 
 			{ 
@@ -791,7 +791,7 @@ bool CvDeal::startTrade(TradeData trade, PlayerTypes eFromPlayer, PlayerTypes eT
 	case TRADE_WAR:
 		GET_TEAM(GET_PLAYER(eFromPlayer).getTeam()).declareWar(((TeamTypes)trade.m_iData), true, NO_WARPLAN);
 
-		for (iI = 0; iI < MAX_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -806,7 +806,7 @@ bool CvDeal::startTrade(TradeData trade, PlayerTypes eFromPlayer, PlayerTypes eT
 	case TRADE_EMBARGO:
 		GET_PLAYER(eFromPlayer).stopTradingWithTeam((TeamTypes)trade.m_iData);
 
-		for (iI = 0; iI < MAX_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -945,13 +945,13 @@ void CvDeal::endTrade(TradeData trade, PlayerTypes eFromPlayer, PlayerTypes eToP
 			endTeamTrade(TRADE_OPEN_BORDERS, GET_PLAYER(eFromPlayer).getTeam(), GET_PLAYER(eToPlayer).getTeam());
 		}
 
-		for (iI = 0; iI < MAX_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
 				if (GET_PLAYER((PlayerTypes)iI).getTeam() == GET_PLAYER(eToPlayer).getTeam())
 				{
-					for (iJ = 0; iJ < MAX_PLAYERS; iJ++)
+					for (iJ = nextPlayerSlotInUse(-1, MAX_PLAYERS); iJ < MAX_PLAYERS; iJ = nextPlayerSlotInUse(iJ, MAX_PLAYERS))
 					{
 						if (GET_PLAYER((PlayerTypes)iJ).isAlive())
 						{
@@ -990,14 +990,14 @@ void CvDeal::endTrade(TradeData trade, PlayerTypes eFromPlayer, PlayerTypes eToP
 
 void CvDeal::startTeamTrade(TradeableItems eItem, TeamTypes eFromTeam, TeamTypes eToTeam, bool bDual)
 {
-	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		CvPlayer& kLoopFromPlayer = GET_PLAYER((PlayerTypes)iI);
 		if (kLoopFromPlayer.isAlive() )
 		{
 			if (kLoopFromPlayer.getTeam() == eFromTeam)
 			{
-				for (int iJ = 0; iJ < MAX_PLAYERS; iJ++)
+				for (int iJ = nextPlayerSlotInUse(-1, MAX_PLAYERS); iJ < MAX_PLAYERS; iJ = nextPlayerSlotInUse(iJ, MAX_PLAYERS))
 				{
 					CvPlayer& kLoopToPlayer = GET_PLAYER((PlayerTypes)iJ);
 					if (kLoopToPlayer.isAlive())

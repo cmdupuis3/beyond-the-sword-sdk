@@ -225,7 +225,7 @@ void CvUnit::init(int iID, UnitTypes eUnit, UnitAITypes eUnitAI, PlayerTypes eOw
 
 	if (isWorldUnitClass((UnitClassTypes)(m_pUnitInfo->getUnitClassType())))
 	{
-		for (iI = 0; iI < MAX_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -516,7 +516,7 @@ void CvUnit::kill(bool bDelay, PlayerTypes ePlayer)
 
 		if (NO_UNIT != getLeaderUnitType())
 		{
-			for (int iI = 0; iI < MAX_PLAYERS; iI++)
+			for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 			{
 				if (GET_PLAYER((PlayerTypes)iI).isAlive())
 				{
@@ -3843,7 +3843,7 @@ bool CvUnit::nuke(int iX, int iY)
 
 	if (GC.getGameINLINE().getSorenRandNum(100, "Nuke") < iBestInterception)
 	{
-		for (iI = 0; iI < MAX_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -3897,7 +3897,7 @@ bool CvUnit::nuke(int iX, int iY)
 		}
 	}
 
-	for (iI = 0; iI < MAX_TEAMS; iI++)
+	for (iI = nextTeamSlotInUse(-1, MAX_TEAMS); iI < MAX_TEAMS; iI = nextTeamSlotInUse(iI, MAX_TEAMS))
 	{
 		if (GET_TEAM((TeamTypes)iI).isAlive())
 		{
@@ -3905,7 +3905,7 @@ bool CvUnit::nuke(int iX, int iY)
 			{
 				if (abTeamsAffected[iI])
 				{
-					for (iJ = 0; iJ < MAX_PLAYERS; iJ++)
+					for (iJ = nextPlayerSlotInUse(-1, MAX_PLAYERS); iJ < MAX_PLAYERS; iJ = nextPlayerSlotInUse(iJ, MAX_PLAYERS))
 					{
 						if (GET_PLAYER((PlayerTypes)iJ).isAlive())
 						{
@@ -3918,7 +3918,7 @@ bool CvUnit::nuke(int iX, int iY)
 				}
 				else
 				{
-					for (iJ = 0; iJ < MAX_TEAMS; iJ++)
+					for (iJ = nextTeamSlotInUse(-1, MAX_TEAMS); iJ < MAX_TEAMS; iJ = nextTeamSlotInUse(iJ, MAX_TEAMS))
 					{
 						if (GET_TEAM((TeamTypes)iJ).isAlive())
 						{
@@ -3928,7 +3928,7 @@ bool CvUnit::nuke(int iX, int iY)
 								{
 									if (GET_TEAM((TeamTypes)iI).AI_getAttitude((TeamTypes)iJ) >= ATTITUDE_CAUTIOUS)
 									{
-										for (iK = 0; iK < MAX_PLAYERS; iK++)
+										for (iK = nextPlayerSlotInUse(-1, MAX_PLAYERS); iK < MAX_PLAYERS; iK = nextPlayerSlotInUse(iK, MAX_PLAYERS))
 										{
 											if (GET_PLAYER((PlayerTypes)iK).isAlive())
 											{
@@ -3951,7 +3951,7 @@ bool CvUnit::nuke(int iX, int iY)
 
 	// XXX some AI should declare war here...
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -7083,7 +7083,7 @@ CvCity* CvUnit::getUpgradeCity(UnitTypes eUnit, bool bSearch, int* iSearchValue)
 		int iX = getX_INLINE(), iY = getY_INLINE();
 
 		// check every player on our team's cities
-		for (int iI = 0; iI < MAX_PLAYERS; iI++)
+		for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			// is this player on our team?
 			CvPlayerAI& kLoopPlayer = GET_PLAYER((PlayerTypes)iI);
@@ -8368,7 +8368,7 @@ CvUnit* CvUnit::bestInterceptor(const CvPlot* pPlot) const
 	iBestValue = 0;
 	pBestUnit = NULL;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -9557,7 +9557,7 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 			load();
 		}
 
-		for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+		for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 		{
 			if (GET_TEAM((TeamTypes)iI).isAlive())
 			{

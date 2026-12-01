@@ -2286,7 +2286,7 @@ void CvGameTextMgr::setPlotHelp(CvWStringBuffer& szString, CvPlot* pPlot)
 			szString.append(szTempBuffer);
 		}
 
-		for (iI = 0; iI < MAX_PLAYERS; ++iI)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -2770,7 +2770,7 @@ void CvGameTextMgr::setPlotHelp(CvWStringBuffer& szString, CvPlot* pPlot)
 		{
 			szString.append(CvWString::format(L"\n%s values:", GC.getBonusInfo(eBonus).getDescription()));
 			
-			for (int iPlayerIndex = 0; iPlayerIndex < MAX_PLAYERS; iPlayerIndex++)
+			for (int iPlayerIndex = nextPlayerSlotInUse(-1, MAX_PLAYERS); iPlayerIndex < MAX_PLAYERS; iPlayerIndex = nextPlayerSlotInUse(iPlayerIndex, MAX_PLAYERS))
 			{
 				CvPlayerAI& kLoopPlayer = GET_PLAYER((PlayerTypes) iPlayerIndex);
 				if (kLoopPlayer.isAlive())
@@ -10547,7 +10547,7 @@ void CvGameTextMgr::getAttitudeString(CvWStringBuffer& szBuffer, PlayerTypes ePl
 		
 	szBuffer.append(gDLL->getText("TXT_KEY_ATTITUDE_TOWARDS", GC.getAttitudeInfo(GET_PLAYER(ePlayer).AI_getAttitude(eTargetPlayer)).getTextKeyWide(), GET_PLAYER(eTargetPlayer).getNameKey()));
 
-	for (int iTeam = 0; iTeam < MAX_TEAMS; iTeam++)
+	for (int iTeam = nextTeamSlotInUse(-1, MAX_TEAMS); iTeam < MAX_TEAMS; iTeam = nextTeamSlotInUse(iTeam, MAX_TEAMS))
 	{
 		CvTeam& kLoopTeam = GET_TEAM((TeamTypes)iTeam);
 		if (kLoopTeam.isAlive())
@@ -11082,7 +11082,7 @@ void CvGameTextMgr::buildFinanceForeignIncomeString(CvWStringBuffer& szBuffer, P
 	CvPlayer& player = GET_PLAYER(ePlayer);
 
 	CvWString szPlayerIncome;
-	for (int iI = 0; iI < MAX_PLAYERS; ++iI)
+	for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		CvPlayer& otherPlayer = GET_PLAYER((PlayerTypes)iI);
 		if (otherPlayer.isAlive() && player.getGoldPerTurnByPlayer((PlayerTypes)iI) != 0)
@@ -11474,7 +11474,7 @@ void CvGameTextMgr::getOtherRelationsString(CvWStringBuffer& szString, PlayerTyp
 	CvPlayer& kThisPlayer = GET_PLAYER(eThisPlayer);
 	CvPlayer& kOtherPlayer = GET_PLAYER(eOtherPlayer);
 
-	for (int iTeam = 0; iTeam < MAX_CIV_TEAMS; ++iTeam)
+	for (int iTeam = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iTeam < MAX_CIV_TEAMS; iTeam = nextTeamSlotInUse(iTeam, MAX_CIV_TEAMS))
 	{
 		CvTeamAI& kTeam = GET_TEAM((TeamTypes) iTeam);
 		if (kTeam.isAlive() && !kTeam.isMinorCiv() && iTeam != kThisPlayer.getTeam() && iTeam != kOtherPlayer.getTeam())
@@ -11586,7 +11586,7 @@ void CvGameTextMgr::setCommerceHelp(CvWStringBuffer &szBuffer, CvCity& city, Com
 				iBuildingMod += infoBuilding.getCommerceModifier(eCommerceType);
 			}
 		}
-		for (int j = 0; j < MAX_PLAYERS; j++)
+		for (int j = nextPlayerSlotInUse(-1, MAX_PLAYERS); j < MAX_PLAYERS; j = nextPlayerSlotInUse(j, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)j).isAlive())
 			{
@@ -11737,7 +11737,7 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 				iBuildingMod += infoBuilding.getYieldModifier(eYieldType);
 			}
 		}
-		for (int j = 0; j < MAX_PLAYERS; j++)
+		for (int j = nextPlayerSlotInUse(-1, MAX_PLAYERS); j < MAX_PLAYERS; j = nextPlayerSlotInUse(j, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)j).isAlive())
 			{
@@ -12001,7 +12001,7 @@ void CvGameTextMgr::parseGreatPeopleHelp(CvWStringBuffer &szBuffer, CvCity& city
 				iBuildingMod += infoBuilding.getGreatPeopleRateModifier();
 			}
 		}
-		for (int j = 0; j < MAX_PLAYERS; j++)
+		for (int j = nextPlayerSlotInUse(-1, MAX_PLAYERS); j < MAX_PLAYERS; j = nextPlayerSlotInUse(j, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)j).isAlive())
 			{

@@ -8208,7 +8208,7 @@ bool CvUnitAI::AI_destroySpy()
 	pBestPlot = NULL;
 	pBestCity = NULL;
 
-	for (iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iI < MAX_CIV_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_CIV_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -8796,7 +8796,7 @@ bool CvUnitAI::AI_spreadReligion()
 	pBestPlot = NULL;
 	pBestSpreadPlot = NULL;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -9008,7 +9008,7 @@ bool CvUnitAI::AI_spreadCorporation()
 	CvPlot* pBestSpreadPlot = NULL;
 
 	CvTeam& kTeam = GET_TEAM(getTeam());
-	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iI);
 		if (kLoopPlayer.isAlive() && (bHasHQ || (getTeam() == kLoopPlayer.getTeam())))
@@ -9186,7 +9186,7 @@ bool CvUnitAI::AI_spreadReligionAirlift()
 	iBestValue = 0;
 	pBestPlot = NULL;
 
-	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iI);
 		if (kLoopPlayer.isAlive() && (getTeam() == kLoopPlayer.getTeam()))
@@ -9278,7 +9278,7 @@ bool CvUnitAI::AI_spreadCorporationAirlift()
 	int iBestValue = 0;
 	CvPlot* pBestPlot = NULL;
 
-	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iI);
 		if (kLoopPlayer.isAlive() && (getTeam() == kLoopPlayer.getTeam()))
@@ -10446,7 +10446,7 @@ bool CvUnitAI::AI_hide()
 				{
 					bValid = true;
 
-					for (iI = 0; iI < MAX_TEAMS; iI++)
+					for (iI = nextTeamSlotInUse(-1, MAX_TEAMS); iI < MAX_TEAMS; iI = nextTeamSlotInUse(iI, MAX_TEAMS))
 					{
 						if (GET_TEAM((TeamTypes)iI).isAlive())
 						{
@@ -11183,7 +11183,7 @@ bool CvUnitAI::AI_targetCity(int iFlags)
 		const int iMaxStepsPerTurn = AI_maxStepsPerTurn();
 		const bool bStockSearches = CvSelectionGroup::isStockPathSearches();	// PATH_STOCK_SEARCHES
 
-		for (iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iI < MAX_CIV_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_CIV_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -13733,7 +13733,7 @@ bool CvUnitAI::AI_specialSeaTransportSpy()
 	iBestValue = 0;
 	eBestPlayer = NO_PLAYER;
 
-	for (iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iI < MAX_CIV_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_CIV_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -16322,7 +16322,7 @@ bool CvUnitAI::AI_exploreAir()
 	CvPlot* pBestPlot = NULL;
 	int iBestValue = 0;
 	
-	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive() && !GET_PLAYER((PlayerTypes)iI).isBarbarian())
 		{
@@ -16382,7 +16382,7 @@ bool CvUnitAI::AI_nuke()
 
 	iBestValue = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive() && !GET_PLAYER((PlayerTypes)iI).isBarbarian())
 		{
@@ -16556,7 +16556,7 @@ bool CvUnitAI::AI_trade(int iValueThreshold)
 	pBestPlot = NULL;
 	pBestTradePlot = NULL;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -16632,7 +16632,7 @@ bool CvUnitAI::AI_infiltrate()
 		return true;
 	}
 	
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if ((GET_PLAYER((PlayerTypes)iI).isAlive()) && GET_PLAYER((PlayerTypes)iI).getTeam() != getTeam())
 		{
@@ -16843,7 +16843,7 @@ bool CvUnitAI::AI_cityOffenseSpy(int iMaxPath)
 	int iBestValue = 0;
 	CvPlot* pBestPlot = NULL;
 
-	for (int iPlayer = 0; iPlayer < MAX_CIV_PLAYERS; ++iPlayer)
+	for (int iPlayer = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iPlayer < MAX_CIV_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_CIV_PLAYERS))
 	{
 		CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iPlayer);
 		if (kLoopPlayer.isAlive() && kLoopPlayer.getTeam() != getTeam() && !GET_TEAM(getTeam()).isVassal(kLoopPlayer.getTeam()))
@@ -17418,7 +17418,7 @@ int CvUnitAI::AI_nukeValue(CvCity* pCity)
 	PROFILE_FUNC();
 	FAssertMsg(pCity != NULL, "City is not assigned a valid value");
 
-	for (int iI = 0; iI < MAX_TEAMS; iI++)
+	for (int iI = nextTeamSlotInUse(-1, MAX_TEAMS); iI < MAX_TEAMS; iI = nextTeamSlotInUse(iI, MAX_TEAMS))
 	{
 		CvTeam& kLoopTeam = GET_TEAM((TeamTypes)iI);
 		if (kLoopTeam.isAlive() && !isEnemy((TeamTypes)iI))

@@ -29,6 +29,7 @@ public:
 
 	static void initStatics();
 	static void freeStatics();
+	static bool areStaticsInitialized() { return (m_aTeams != NULL); }
 
 	void AI_init();
 	void AI_uninit();
