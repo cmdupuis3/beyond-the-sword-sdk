@@ -6386,12 +6386,17 @@ void CvPlayerAI::AI_chooseFreeTech()
 
 	clearResearchQueue();
 
-	CyArgsList argsList;
-	long lResult;
-	argsList.add(getID());
-	argsList.add(true);
-	lResult = -1;
-	gDLL->getPythonIFace()->callFunction(PYGameModule, "AI_chooseTech", argsList.makeFunctionArgs(), &lResult);
+	// Stock Python answers NO_TECH; a mod that does not use the callback can set
+	// SKIP_AI_CHOOSE_TECH_CALLBACK to 1 to leave it out: see
+	// docs/optimizations/python-calls-optional-more.md.
+	long lResult = -1;
+	if (GC.getDefineINT("SKIP_AI_CHOOSE_TECH_CALLBACK") == 0)
+	{
+		CyArgsList argsList;
+		argsList.add(getID());
+		argsList.add(true);
+		gDLL->getPythonIFace()->callFunction(PYGameModule, "AI_chooseTech", argsList.makeFunctionArgs(), &lResult);
+	}
 	eBestTech = ((TechTypes)lResult);
 
 	if (eBestTech == NO_TECH)
@@ -6435,12 +6440,14 @@ void CvPlayerAI::AI_chooseResearch()
 
 	if (getCurrentResearch() == NO_TECH)
 	{
-		CyArgsList argsList;
-		long lResult;
-		argsList.add(getID());
-		argsList.add(false);
-		lResult = -1;
-		gDLL->getPythonIFace()->callFunction(PYGameModule, "AI_chooseTech", argsList.makeFunctionArgs(), &lResult);
+		long lResult = -1;
+		if (GC.getDefineINT("SKIP_AI_CHOOSE_TECH_CALLBACK") == 0)
+		{
+			CyArgsList argsList;
+			argsList.add(getID());
+			argsList.add(false);
+			gDLL->getPythonIFace()->callFunction(PYGameModule, "AI_chooseTech", argsList.makeFunctionArgs(), &lResult);
+		}
 		eBestTech = ((TechTypes)lResult);
 
 		if (eBestTech == NO_TECH)
@@ -13095,14 +13102,18 @@ void CvPlayerAI::AI_doDiplo()
 	FAssert(!isMinorCiv());
 	FAssert(!isBarbarian());
 
-	// allow python to handle it
-	CyArgsList argsList;
-	argsList.add(getID());
-	long lResult=0;
-	gDLL->getPythonIFace()->callFunction(PYGameModule, "AI_doDiplo", argsList.makeFunctionArgs(), &lResult);
-	if (lResult == 1)
+	// allow python to handle it (stock Python never does; SKIP_AI_DO_DIPLO_CALLBACK set to 1
+	// leaves the call out: see docs/optimizations/python-calls-optional-more.md)
+	if (GC.getDefineINT("SKIP_AI_DO_DIPLO_CALLBACK") == 0)
 	{
-		return;
+		CyArgsList argsList;
+		argsList.add(getID());
+		long lResult=0;
+		gDLL->getPythonIFace()->callFunction(PYGameModule, "AI_doDiplo", argsList.makeFunctionArgs(), &lResult);
+		if (lResult == 1)
+		{
+			return;
+		}
 	}
 	
 	DIPLO_SECTION("start");

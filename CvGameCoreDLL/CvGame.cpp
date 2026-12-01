@@ -6692,8 +6692,13 @@ void CvGame::createBarbarianCities()
 		return;
 	}
 
+	// Stock Python answers no; SKIP_CREATE_BARBARIANS_CALLBACK set to 1 leaves this call and
+	// createBarbarianUnits out: see docs/optimizations/python-calls-optional-more.md.
 	lResult = 0;
-	gDLL->getPythonIFace()->callFunction(PYGameModule, "createBarbarianCities", NULL, &lResult);
+	if (GC.getDefineINT("SKIP_CREATE_BARBARIANS_CALLBACK") == 0)
+	{
+		gDLL->getPythonIFace()->callFunction(PYGameModule, "createBarbarianCities", NULL, &lResult);
+	}
 	if (lResult == 1)
 	{
 		return;
@@ -6821,7 +6826,10 @@ void CvGame::createBarbarianUnits()
 	}
 
 	lResult = 0;
-	gDLL->getPythonIFace()->callFunction(PYGameModule, "createBarbarianUnits", NULL, &lResult);
+	if (GC.getDefineINT("SKIP_CREATE_BARBARIANS_CALLBACK") == 0)
+	{
+		gDLL->getPythonIFace()->callFunction(PYGameModule, "createBarbarianUnits", NULL, &lResult);
+	}
 	if (lResult == 1)
 	{
 		return;

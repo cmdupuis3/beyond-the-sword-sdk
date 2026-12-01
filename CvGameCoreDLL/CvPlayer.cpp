@@ -12748,13 +12748,18 @@ void CvPlayer::doGold()
 	int iDisbandUnit;
 	int iI;
 
-	CyArgsList argsList;
-	argsList.add(getID());
-	long lResult=0;
-	gDLL->getPythonIFace()->callFunction(PYGameModule, "doGold", argsList.makeFunctionArgs(), &lResult);
-	if (lResult == 1)
+	// Stock Python never handles it; SKIP_DO_GOLD_CALLBACK set to 1 leaves the call out: see
+	// docs/optimizations/python-calls-optional-more.md.
+	if (GC.getDefineINT("SKIP_DO_GOLD_CALLBACK") == 0)
 	{
-		return;
+		CyArgsList argsList;
+		argsList.add(getID());
+		long lResult=0;
+		gDLL->getPythonIFace()->callFunction(PYGameModule, "doGold", argsList.makeFunctionArgs(), &lResult);
+		if (lResult == 1)
+		{
+			return;
+		}
 	}
 
 	iGoldChange = calculateGoldRate();
@@ -12807,13 +12812,18 @@ void CvPlayer::doResearch()
 	bool bForceResearchChoice;
 	int iOverflowResearch;
 
-	CyArgsList argsList;
-	argsList.add(getID());
-	long lResult=0;
-	gDLL->getPythonIFace()->callFunction(PYGameModule, "doResearch", argsList.makeFunctionArgs(), &lResult);
-	if (lResult == 1)
+	// Stock Python never handles it; SKIP_DO_RESEARCH_CALLBACK set to 1 leaves the call out:
+	// see docs/optimizations/python-calls-optional-more.md.
+	if (GC.getDefineINT("SKIP_DO_RESEARCH_CALLBACK") == 0)
 	{
-		return;
+		CyArgsList argsList;
+		argsList.add(getID());
+		long lResult=0;
+		gDLL->getPythonIFace()->callFunction(PYGameModule, "doResearch", argsList.makeFunctionArgs(), &lResult);
+		if (lResult == 1)
+		{
+			return;
+		}
 	}
 
 	if (isResearch())

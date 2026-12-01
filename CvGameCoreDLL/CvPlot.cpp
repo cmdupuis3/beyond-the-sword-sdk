@@ -7732,7 +7732,10 @@ void CvPlot::setRevealed(TeamTypes eTeam, bool bNewValue, bool bTerrainOnly, Tea
 			gDLL->getInterfaceIFace()->setDirty(GlobeLayer_DIRTY_BIT, true);
 		}
 
-		if (isRevealed(eTeam, false))
+		// The stock handler (onPlotRevealed in CvEventManager.py) does nothing. A mod that
+		// does not use the event can set the define SKIP_ON_PLOT_REVEALED_CALLBACK to 1 to
+		// leave it out: see docs/optimizations/python-calls-optional-more.md.
+		if (isRevealed(eTeam, false) && (GC.getDefineINT("SKIP_ON_PLOT_REVEALED_CALLBACK") == 0))
 		{
 			// ONEVENT - PlotRevealed
 			CvEventReporter::getInstance().plotRevealed(this, eTeam);

@@ -1015,6 +1015,11 @@ void CvCity::doTurn()
 	}
 
 	// ONEVENT - Do turn
+	// The stock handler (onCityDoTurn in CvEventManager.py) only gives a human advisor
+	// popups. A mod whose handler does nothing more can set the define
+	// SKIP_ON_CITY_DO_TURN_CALLBACK to 1 to leave the event out for cities of players that
+	// are not human: see docs/optimizations/python-calls-optional-more.md.
+	if (isHuman() || (GC.getDefineINT("SKIP_ON_CITY_DO_TURN_CALLBACK") == 0))
 	{
 		CITY_TURN_PART("Python event alone");
 		CvEventReporter::getInstance().cityDoTurn(this, getOwnerINLINE());
@@ -2134,18 +2139,22 @@ bool CvCity::canConstruct(BuildingTypes eBuilding, bool bContinue, bool bTestVis
 
 bool CvCity::canCreate(ProjectTypes eProject, bool bContinue, bool bTestVisible) const
 {
-	CyCity* pyCity = new CyCity((CvCity*)this);
-	CyArgsList argsList;
-	argsList.add(gDLL->getPythonIFace()->makePythonObject(pyCity));	// pass in city class
-	argsList.add(eProject);
-	argsList.add(bContinue);
-	argsList.add(bTestVisible);
-	long lResult=0;
-	gDLL->getPythonIFace()->callFunction(PYGameModule, "canCreate", argsList.makeFunctionArgs(), &lResult);
-	delete pyCity;	// python fxn must not hold on to this pointer 
-	if (lResult == 1)
+	CyCity* pyCity = NULL;
+	if (GC.getDefineINT("SKIP_CAN_CREATE_CALLBACK") == 0)
 	{
-		return true;
+		pyCity = new CyCity((CvCity*)this);
+		CyArgsList argsList;
+		argsList.add(gDLL->getPythonIFace()->makePythonObject(pyCity));	// pass in city class
+		argsList.add(eProject);
+		argsList.add(bContinue);
+		argsList.add(bTestVisible);
+		long lResult=0;
+		gDLL->getPythonIFace()->callFunction(PYGameModule, "canCreate", argsList.makeFunctionArgs(), &lResult);
+		delete pyCity;	// python fxn must not hold on to this pointer 
+		if (lResult == 1)
+		{
+			return true;
+		}
 	}
 
 	if (!(GET_PLAYER(getOwnerINLINE()).canCreate(eProject, bContinue, bTestVisible)))
@@ -2153,18 +2162,21 @@ bool CvCity::canCreate(ProjectTypes eProject, bool bContinue, bool bTestVisible)
 		return false;
 	}
 
-	pyCity = new CyCity((CvCity*)this);
-	CyArgsList argsList2; // XXX
-	argsList2.add(gDLL->getPythonIFace()->makePythonObject(pyCity));	// pass in city class
-	argsList2.add(eProject);
-	argsList2.add(bContinue);
-	argsList2.add(bTestVisible);
-	lResult=0;
-	gDLL->getPythonIFace()->callFunction(PYGameModule, "cannotCreate", argsList2.makeFunctionArgs(), &lResult);
-	delete pyCity;	// python fxn must not hold on to this pointer 
-	if (lResult == 1)
+	if (GC.getDefineINT("SKIP_CANNOT_CREATE_CALLBACK") == 0)
 	{
-		return false;
+		pyCity = new CyCity((CvCity*)this);
+		CyArgsList argsList2; // XXX
+		argsList2.add(gDLL->getPythonIFace()->makePythonObject(pyCity));	// pass in city class
+		argsList2.add(eProject);
+		argsList2.add(bContinue);
+		argsList2.add(bTestVisible);
+		long lResult=0;
+		gDLL->getPythonIFace()->callFunction(PYGameModule, "cannotCreate", argsList2.makeFunctionArgs(), &lResult);
+		delete pyCity;	// python fxn must not hold on to this pointer 
+		if (lResult == 1)
+		{
+			return false;
+		}
 	}
 
 	return true;
@@ -2173,17 +2185,21 @@ bool CvCity::canCreate(ProjectTypes eProject, bool bContinue, bool bTestVisible)
 
 bool CvCity::canMaintain(ProcessTypes eProcess, bool bContinue) const
 {
-	CyCity* pyCity = new CyCity((CvCity*)this);
-	CyArgsList argsList;
-	argsList.add(gDLL->getPythonIFace()->makePythonObject(pyCity));	// pass in city class
-	argsList.add(eProcess);
-	argsList.add(bContinue);
-	long lResult=0;
-	gDLL->getPythonIFace()->callFunction(PYGameModule, "canMaintain", argsList.makeFunctionArgs(), &lResult);
-	delete pyCity;	// python fxn must not hold on to this pointer 
-	if (lResult == 1)
+	CyCity* pyCity = NULL;
+	if (GC.getDefineINT("SKIP_CAN_MAINTAIN_CALLBACK") == 0)
 	{
-		return true;
+		pyCity = new CyCity((CvCity*)this);
+		CyArgsList argsList;
+		argsList.add(gDLL->getPythonIFace()->makePythonObject(pyCity));	// pass in city class
+		argsList.add(eProcess);
+		argsList.add(bContinue);
+		long lResult=0;
+		gDLL->getPythonIFace()->callFunction(PYGameModule, "canMaintain", argsList.makeFunctionArgs(), &lResult);
+		delete pyCity;	// python fxn must not hold on to this pointer 
+		if (lResult == 1)
+		{
+			return true;
+		}
 	}
 
 	if (!(GET_PLAYER(getOwnerINLINE()).canMaintain(eProcess, bContinue)))
@@ -2191,17 +2207,20 @@ bool CvCity::canMaintain(ProcessTypes eProcess, bool bContinue) const
 		return false;
 	}
 
-	pyCity = new CyCity((CvCity*)this);
-	CyArgsList argsList2; // XXX
-	argsList2.add(gDLL->getPythonIFace()->makePythonObject(pyCity));	// pass in city class
-	argsList2.add(eProcess);
-	argsList2.add(bContinue);
-	lResult=0;
-	gDLL->getPythonIFace()->callFunction(PYGameModule, "cannotMaintain", argsList2.makeFunctionArgs(), &lResult);
-	delete pyCity;	// python fxn must not hold on to this pointer 
-	if (lResult == 1)
+	if (GC.getDefineINT("SKIP_CANNOT_MAINTAIN_CALLBACK") == 0)
 	{
-		return false;
+		pyCity = new CyCity((CvCity*)this);
+		CyArgsList argsList2; // XXX
+		argsList2.add(gDLL->getPythonIFace()->makePythonObject(pyCity));	// pass in city class
+		argsList2.add(eProcess);
+		argsList2.add(bContinue);
+		long lResult=0;
+		gDLL->getPythonIFace()->callFunction(PYGameModule, "cannotMaintain", argsList2.makeFunctionArgs(), &lResult);
+		delete pyCity;	// python fxn must not hold on to this pointer 
+		if (lResult == 1)
+		{
+			return false;
+		}
 	}
 
 	return true;
@@ -10801,7 +10820,13 @@ void CvCity::pushOrder(OrderTypes eOrder, int iData1, int iData2, bool bSave, bo
 
 			bValid = true;
 			bBuildingUnit = true;
-			CvEventReporter::getInstance().cityBuildingUnit(this, (UnitTypes)iData1);
+			// The stock handlers of these two events only write to the log when it is
+			// switched on; SKIP_ON_CITY_BUILDING_CALLBACK set to 1 leaves both out: see
+			// docs/optimizations/python-calls-optional-more.md.
+			if (GC.getDefineINT("SKIP_ON_CITY_BUILDING_CALLBACK") == 0)
+			{
+				CvEventReporter::getInstance().cityBuildingUnit(this, (UnitTypes)iData1);
+			}
 		}
     break;
 
@@ -10812,7 +10837,10 @@ void CvCity::pushOrder(OrderTypes eOrder, int iData1, int iData2, bool bSave, bo
 
 			bValid = true;
 			bBuildingBuilding = true;
-			CvEventReporter::getInstance().cityBuildingBuilding(this, (BuildingTypes)iData1);
+			if (GC.getDefineINT("SKIP_ON_CITY_BUILDING_CALLBACK") == 0)
+			{
+				CvEventReporter::getInstance().cityBuildingBuilding(this, (BuildingTypes)iData1);
+			}
 		}
 		break;
 

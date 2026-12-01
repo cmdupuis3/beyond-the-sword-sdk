@@ -3262,14 +3262,18 @@ void CvTeamAI::AI_doWar()
 		return;
 	}
 
-	// allow python to handle it
-	CyArgsList argsList;
-	argsList.add(getID());
-	long lResult=0;
-	gDLL->getPythonIFace()->callFunction(PYGameModule, "AI_doWar", argsList.makeFunctionArgs(), &lResult);
-	if (lResult == 1)
+	// allow python to handle it (stock Python never does; SKIP_AI_DO_WAR_CALLBACK set to 1
+	// leaves the call out: see docs/optimizations/python-calls-optional-more.md)
+	if (GC.getDefineINT("SKIP_AI_DO_WAR_CALLBACK") == 0)
 	{
-		return;
+		CyArgsList argsList;
+		argsList.add(getID());
+		long lResult=0;
+		gDLL->getPythonIFace()->callFunction(PYGameModule, "AI_doWar", argsList.makeFunctionArgs(), &lResult);
+		if (lResult == 1)
+		{
+			return;
+		}
 	}
 
 	for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
