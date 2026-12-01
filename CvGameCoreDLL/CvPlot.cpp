@@ -193,6 +193,7 @@ void CvPlot::reset(int iX, int iY, bool bConstructorCall)
 	
 	m_eOwner = NO_PLAYER;
 	m_ePlotType = PLOT_OCEAN;
+	invalidateLandTargets();	// see CvTeamAI::AI_calculateAdjacentLandPlots()
 	m_eTerrainType = NO_TERRAIN;
 	m_eFeatureType = NO_FEATURE;
 	m_eBonusType = NO_BONUS;
@@ -4003,6 +4004,7 @@ void CvPlot::setArea(int iNewValue)
 		}
 
 		m_iArea = iNewValue;
+		invalidateLandTargets();	// see CvTeamAI::AI_calculateAdjacentLandPlots()
 		m_pPlotArea = NULL;
 		GC.getMapINLINE().setAreaPlotsDirty();
 
@@ -4730,7 +4732,9 @@ void CvPlot::setOwner(PlayerTypes eNewValue, bool bCheckUnits, bool bUpdatePlotG
 			// keep the map's team index: see CvMap.cpp
 			GC.getMapINLINE().changeBlockOwnedPlots(getX_INLINE(), getY_INLINE(), getTeam(), -1);
 
+			invalidateLandTargets(getTeam());	// see CvTeamAI::AI_calculateAdjacentLandPlots()
 			m_eOwner = eNewValue;
+			invalidateLandTargets(getTeam());
 			cityBuildsChanged();	// see CvCityAI::AI_isBestBuildKept()
 
 			GC.getMapINLINE().changeBlockOwnedPlots(getX_INLINE(), getY_INLINE(), getTeam(), 1);
@@ -4892,6 +4896,7 @@ void CvPlot::setPlotType(PlotTypes eNewValue, bool bRecalculate, bool bRebuildGr
 		updateSeeFromSight(false, true);
 
 		m_ePlotType = eNewValue;
+		invalidateLandTargets();	// see CvTeamAI::AI_calculateAdjacentLandPlots()
 		GC.getMapINLINE().setFoundValuesAllDirty();	// see CvPlayerAI::AI_refreshFoundValues()
 
 		updateYield();
@@ -7732,7 +7737,10 @@ void CvPlot::setRevealed(TeamTypes eTeam, bool bNewValue, bool bTerrainOnly, Tea
 			gDLL->getInterfaceIFace()->setDirty(GlobeLayer_DIRTY_BIT, true);
 		}
 
-		if (isRevealed(eTeam, false))
+		// The stock handler (onPlotRevealed in CvEventManager.py) does nothing. A mod that
+		// does not use the event can set the define SKIP_ON_PLOT_REVEALED_CALLBACK to 1 to
+		// leave it out: see docs/optimizations/python-calls-optional-more.md.
+		if (isRevealed(eTeam, false) && (GC.getDefineINT("SKIP_ON_PLOT_REVEALED_CALLBACK") == 0))
 		{
 			// ONEVENT - PlotRevealed
 			CvEventReporter::getInstance().plotRevealed(this, eTeam);
@@ -9156,6 +9164,7 @@ void CvPlot::read(FDataStreamBase* pStream)
 	// m_bLayoutStateWorked not saved
 
 	pStream->Read(&m_eOwner);
+	invalidateLandTargets();	// see CvTeamAI::AI_calculateAdjacentLandPlots()
 	pStream->Read(&m_ePlotType);
 	pStream->Read(&m_eTerrainType);
 	pStream->Read(&m_eFeatureType);

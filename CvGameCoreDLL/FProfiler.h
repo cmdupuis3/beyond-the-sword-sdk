@@ -13,6 +13,11 @@
 #include "CvDLLUtilityIFaceBase.h"
 #include "CvGlobals.h"	// for gDLL
 
+// The path named by the environment variable szName (BRIDGED_PROFILE_LOG, BRIDGED_PGO_RAW) or,
+// when it is not set, by the file <szName>.txt next to this DLL; NULL if neither. See
+// CvGameCoreDLL.cpp.
+const char* bridgedEnvPath(const char* szName);
+
 #ifndef FINAL_RELEASE
 #ifndef FP_PROFILE_ENABLE 
 	#define FP_PROFILE_ENABLE 

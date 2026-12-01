@@ -502,6 +502,7 @@ void CvArea::changeCitiesPerPlayer(PlayerTypes eIndex, int iChange)
 	m_iNumCities = (m_iNumCities + iChange);
 	FAssert(getNumCities() >= 0);
 	m_aiCitiesPerPlayer[eIndex] = (m_aiCitiesPerPlayer[eIndex] + iChange);
+	invalidateLandTargets(GET_PLAYER(eIndex).getTeam());	// see CvTeamAI::AI_calculateAdjacentLandPlots()
 	FAssert(getCitiesPerPlayer(eIndex) >= 0);
 }
 

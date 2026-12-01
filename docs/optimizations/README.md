@@ -18,6 +18,7 @@
 | [Feature graphics left until seen](feature-graphics-when-seen.md) | 1 | shrinks | early | medium |
 | [Layouts off the screen made a few at a time](layouts-off-screen.md) | 1 | grows | late | medium |
 | [Layouts out of sight made a few at a time](layouts-out-of-sight.md) | 1 | grows | late | medium |
+| [More optional Python calls](python-calls-optional-more.md) | 1 | shrinks | late | medium |
 | [Optional Python callbacks](python-callbacks-optional.md) | 1 | flat | late | medium |
 | [Path request lookups made once](path-request-lookups.md) | 1 | flat | late | medium |
 | [Plot group check by an in-DLL flood](plot-group-flood.md) | 1 | not measured | late | medium |
@@ -43,6 +44,7 @@
 | [Collateral damage ties by plot order](collateral-ties.md) | 1 | not measured | not measured | low |
 | [Enemy-team word and team index loops](team-index.md) | 1 | not measured | late | low |
 | [Groups heading for a plot counted per plot](mission-target-counts.md) | 1 | not measured | late | low |
+| [Land-target answers kept until their plots or cities change](land-target-answers.md) | 1 | grows | late | low |
 | [Other explorers' targets listed once per decision](explorer-targets-once.md) | 1 | flat | not measured | low |
 | [Plot grid tables known at compile time](plot-grid-tables.md) | 1 | not measured | const | low |
 | [Plot yields in one call](plot-yields-in-one-call.md) | 1 | not measured | late | low |

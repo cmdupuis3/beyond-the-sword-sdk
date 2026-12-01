@@ -435,6 +435,16 @@ int changeIrrigated(FAStarNode* parent, FAStarNode* node, int data, const void* 
 // Every write to such a value must call invalidateAttitudeCache().
 extern int g_iAttitudeEpoch;
 inline void invalidateAttitudeCache() { g_iAttitudeEpoch++; }
+// Count the changes to anything CvTeamAI::AI_hasCitiesInPrimaryArea() and
+// AI_calculateAdjacentLandPlots() are worked out from. A change to one team's plots, cities
+// or capitals advances that team's count; a change to plot types, areas, or which players are
+// alive and on which team advances the map-wide one. All of them only go up, so their sum for
+// two teams changes whenever anything either answer about those two teams depends on does.
+extern int g_iLandTargetEpoch;
+extern int g_aiLandTargetTeamEpoch[MAX_TEAMS];
+inline void invalidateLandTargets() { g_iLandTargetEpoch++; }
+inline void invalidateLandTargets(TeamTypes eTeam) { if (eTeam != NO_TEAM) { g_aiLandTargetTeamEpoch[eTeam]++; } }
+inline int getLandTargetStamp(TeamTypes eTeam1, TeamTypes eTeam2) { return g_iLandTargetEpoch + g_aiLandTargetTeamEpoch[eTeam1] + g_aiLandTargetTeamEpoch[eTeam2]; }
 
 int pathDestValid(int iToX, int iToY, const void* pointer, FAStar* finder);
 int pathHeuristic(int iFromX, int iFromY, int iToX, int iToY);

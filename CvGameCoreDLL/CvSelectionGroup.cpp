@@ -205,7 +205,7 @@ static void pathVerify(const CvSelectionGroup* pGroup, const CvPlot* pFromPlot, 
 		return;
 	}
 
-	const char* szProfilePath = getenv("BRIDGED_PROFILE_LOG");
+	const char* szProfilePath = bridgedEnvPath("BRIDGED_PROFILE_LOG");
 
 	if (szProfilePath == NULL)
 	{

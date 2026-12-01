@@ -192,6 +192,15 @@ protected:
 	void AI_doCounter();
 	void AI_doWar();
 
+	// What AI_hasCitiesInPrimaryArea() and AI_calculateAdjacentLandPlots() last answered for
+	// each team, kept while nothing they read has changed: see AI_calculateAdjacentLandPlots().
+	bool AI_findCitiesInPrimaryArea(TeamTypes eTeam) const;
+	int AI_countAdjacentLandPlots(TeamTypes eTeam) const;
+	mutable int m_aiPrimaryAreaCitiesEpoch[MAX_TEAMS];
+	mutable bool m_abPrimaryAreaCities[MAX_TEAMS];
+	mutable int m_aiAdjacentLandPlotsEpoch[MAX_TEAMS];
+	mutable int m_aiAdjacentLandPlots[MAX_TEAMS];
+
 
 	// added so under cheat mode we can call protected functions for testing
 	friend class CvGameTextMgr;

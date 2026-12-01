@@ -125,6 +125,55 @@ unsigned int memSize(void* a)
 	return gDLL->memSize(a);
 }
 
+static HMODULE s_hBridgedModule = NULL;
+
+// When Steam is running, the game that bench/run_bench.py starts hands over to one started by
+// Steam, which does not have the environment run_bench.py set. So the benchmark also writes
+// each path to a file next to the DLL, and this reads it when the variable is missing. The
+// answer is kept: callers ask every frame.
+const char* bridgedEnvPath(const char* szName)
+{
+	static std::string aszKept[2];
+	static bool abKept[2] = { false, false };
+	const int iSlot = (strcmp(szName, "BRIDGED_PGO_RAW") == 0) ? 1 : 0;
+	FAssert(iSlot == 1 || strcmp(szName, "BRIDGED_PROFILE_LOG") == 0);
+
+	if (!abKept[iSlot])
+	{
+		abKept[iSlot] = true;
+		const char* szEnv = getenv(szName);
+		if (szEnv != NULL)
+		{
+			aszKept[iSlot] = szEnv;
+		}
+		else if (s_hBridgedModule != NULL)
+		{
+			char szModule[MAX_PATH];
+			const DWORD uiLength = GetModuleFileNameA(s_hBridgedModule, szModule, MAX_PATH);
+			std::string szFile(szModule, uiLength);
+			const size_t uiSlash = szFile.find_last_of("\\/");
+			szFile = szFile.substr(0, (uiSlash == std::string::npos) ? 0 : uiSlash + 1) + szName + ".txt";
+			FILE* pFile = fopen(szFile.c_str(), "r");
+			if (pFile != NULL)
+			{
+				char szLine[MAX_PATH] = "";
+				if (fgets(szLine, MAX_PATH, pFile) != NULL)
+				{
+					std::string szPath(szLine);
+					while (!szPath.empty() && (szPath[szPath.size() - 1] == '\n' || szPath[szPath.size() - 1] == '\r'))
+					{
+						szPath.erase(szPath.size() - 1);
+					}
+					aszKept[iSlot] = szPath;
+				}
+				fclose(pFile);
+			}
+		}
+	}
+
+	return aszKept[iSlot].empty() ? NULL : aszKept[iSlot].c_str();
+}
+
 BOOL APIENTRY DllMain(HANDLE hModule, 
 					  DWORD  ul_reason_for_call, 
 					  LPVOID lpReserved)
@@ -134,6 +183,7 @@ BOOL APIENTRY DllMain(HANDLE hModule,
 		{
 		// The DLL is being loaded into the virtual address space of the current process as a result of the process starting up 
 		OutputDebugString("DLL_PROCESS_ATTACH\n");
+		s_hBridgedModule = (HMODULE)hModule;
 
 		// set timer precision
 		MMRESULT iTimeSet = timeBeginPeriod(1);		// set timeGetTime and sleep resolution to 1 ms, otherwise it's 10-16ms
@@ -561,7 +611,7 @@ void bridgedProfileExeHasThread(bool bExe)
 {
 	if (g_hBridgedExeThread == NULL)
 	{
-		if (getenv("BRIDGED_PROFILE_LOG") == NULL)
+		if (bridgedEnvPath("BRIDGED_PROFILE_LOG") == NULL)
 		{
 			return;
 		}
@@ -694,7 +744,7 @@ static void bridgedExeWrite(const char* szLogPath, double fTicksPerMs)
 //
 void bridgedProfileTurn(int iGameTurn)
 {
-	const char* szPath = getenv("BRIDGED_PROFILE_LOG");
+	const char* szPath = bridgedEnvPath("BRIDGED_PROFILE_LOG");
 	if (szPath == NULL || (iGameTurn % 10) != 0 || g_pBridgedProfileHead == NULL)
 	{
 		return;
@@ -942,7 +992,7 @@ extern "C"
 
 void bridgedPgoTurn(int iGameTurn)
 {
-	const char* szPath = getenv("BRIDGED_PGO_RAW");
+	const char* szPath = bridgedEnvPath("BRIDGED_PGO_RAW");
 	if (szPath == NULL || (iGameTurn % 10) != 0)
 	{
 		return;
