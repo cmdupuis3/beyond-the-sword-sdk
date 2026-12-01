@@ -460,6 +460,7 @@ void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 	m_iStateReligionBuildingProductionModifier = 0;
 	m_iStateReligionFreeExperience = 0;
 	m_iCapitalCityID = FFreeList::INVALID_INDEX;
+	invalidateLandTargets();	// see CvTeamAI::AI_calculateAdjacentLandPlots()
 	m_iCitiesLost = 0;
 	m_iWinsVsBarbs = 0;
 	m_iAssets = 0;
@@ -9269,6 +9270,8 @@ void CvPlayer::setCapitalCity(CvCity* pNewCapitalCity)
 
 	if (pOldCapitalCity != pNewCapitalCity)
 	{
+		invalidateLandTargets(getTeam());	// see CvTeamAI::AI_calculateAdjacentLandPlots()
+
 		bUpdatePlotGroups = ((pOldCapitalCity == NULL) || (pNewCapitalCity == NULL) || (pOldCapitalCity->plot()->getOwnerPlotGroup() != pNewCapitalCity->plot()->getOwnerPlotGroup()));
 
 		if (bUpdatePlotGroups)
@@ -9646,6 +9649,7 @@ void CvPlayer::setAlive(bool bNewValue)
 	{
 		m_bAlive = bNewValue;
 		invalidateAttitudeCache();	// see CvPlayerAI::AI_getAttitudeVal()
+		invalidateLandTargets();	// see CvTeamAI::AI_calculateAdjacentLandPlots()
 
 		GET_TEAM(getTeam()).changeAliveCount((isAlive()) ? 1 : -1);
 
@@ -10301,6 +10305,7 @@ TeamTypes CvPlayer::getTeam() const
 void CvPlayer::updateTeamType()
 {
 	invalidateAttitudeCache();	// see CvPlayerAI::AI_getAttitudeVal()
+	invalidateLandTargets();	// see CvTeamAI::AI_calculateAdjacentLandPlots()
 
 	if(getID() == NO_PLAYER)
 	{

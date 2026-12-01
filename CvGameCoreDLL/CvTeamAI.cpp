@@ -96,6 +96,7 @@ void CvTeamAI::AI_uninit()
 void CvTeamAI::AI_reset(bool bConstructor)
 {
 	invalidateAttitudeCache();	// the counters below are cleared: see CvPlayerAI::AI_getAttitudeVal()
+	invalidateLandTargets();
 
 	AI_uninit();
 
@@ -114,6 +115,10 @@ void CvTeamAI::AI_reset(bool bConstructor)
 		m_aiEnemyPeacetimeTradeValue[iI] = 0;
 		m_aiEnemyPeacetimeGrantValue[iI] = 0;
 		m_aeWarPlan[iI] = NO_WARPLAN;
+		m_aiPrimaryAreaCitiesEpoch[iI] = -1;
+		m_abPrimaryAreaCities[iI] = false;
+		m_aiAdjacentLandPlotsEpoch[iI] = -1;
+		m_aiAdjacentLandPlots[iI] = 0;
 
 		if (!bConstructor && getID() != NO_TEAM)
 		{
@@ -328,7 +333,44 @@ bool CvTeamAI::AI_isPrimaryArea(CvArea* pArea) const
 }
 
 
+#ifdef BRIDGED_PROFILE
+// LAND_TARGET_VERIFY: a global define for profile builds. Set, every kept land target answer
+// is also worked out afresh and the ones that differ are counted.
+static bool isLandTargetVerify()
+{
+	static int iVerify = -1;
+	if (iVerify == -1)
+	{
+		iVerify = (GC.getDefineINT("LAND_TARGET_VERIFY") != 0) ? 1 : 0;
+	}
+	return (iVerify != 0);
+}
+#endif
+
 bool CvTeamAI::AI_hasCitiesInPrimaryArea(TeamTypes eTeam) const
+{
+	// kept while nothing it reads has changed: see AI_calculateAdjacentLandPlots()
+	const int iStamp = getLandTargetStamp(getID(), eTeam);
+	if (m_aiPrimaryAreaCitiesEpoch[eTeam] == iStamp)
+	{
+#ifdef BRIDGED_PROFILE
+		static BridgedProfileSample aSamples[2] = { { "primary area cities: answer kept" }, { "land target verify: KEPT PRIMARY AREA ANSWER WAS STALE" } };
+		bridgedProfileAdd(&aSamples[0], 0);
+		if (isLandTargetVerify() && (m_abPrimaryAreaCities[eTeam] != AI_findCitiesInPrimaryArea(eTeam)))
+		{
+			bridgedProfileAdd(&aSamples[1], 0);
+		}
+#endif
+		return m_abPrimaryAreaCities[eTeam];
+	}
+
+	m_abPrimaryAreaCities[eTeam] = AI_findCitiesInPrimaryArea(eTeam);
+	m_aiPrimaryAreaCitiesEpoch[eTeam] = iStamp;
+	return m_abPrimaryAreaCities[eTeam];
+}
+
+
+bool CvTeamAI::AI_findCitiesInPrimaryArea(TeamTypes eTeam) const
 {
 	CvArea* pLoopArea;
 	int iLoop;
@@ -533,7 +575,43 @@ AreaAITypes CvTeamAI::AI_calculateAreaAIType(CvArea* pArea, bool bPreparingTotal
 // The plots of eTeam for the two functions below, which used to look at every plot of the map.
 static std::vector<CvPlot*> s_apTeamOwnedPlots;
 
+//
+// The count of eTeam's land plots next to this team's land, and whether eTeam has cities in an
+// area that is primary to this team, are asked for again and again while the AI weighs
+// attitudes, trades and wars, mostly with nothing changed since the last time. Both answers
+// are kept per team, with the counts of changes to the two teams and to the map at the time
+// (getLandTargetStamp()), and given again while they stand. invalidateLandTargets() advances
+// a count wherever an input changes: CvPlot::setOwner() for the old and the new owner's team,
+// CvArea::changeCitiesPerPlayer() and CvPlayer::setCapitalCity() for the player's team, and
+// for the whole map CvPlot::setPlotType() and setArea(), CvPlayer::setAlive() and
+// updateTeamType(), and a reset or load. Anything new these two read must do the same.
+//
+// The kept values are written on the first question after a change, so the functions are not
+// safe from several threads at once (nor was the count, which shares a plot list).
+//
 int CvTeamAI::AI_calculateAdjacentLandPlots(TeamTypes eTeam) const
+{
+	const int iStamp = getLandTargetStamp(getID(), eTeam);
+	if (m_aiAdjacentLandPlotsEpoch[eTeam] == iStamp)
+	{
+#ifdef BRIDGED_PROFILE
+		static BridgedProfileSample aSamples[2] = { { "adjacent land plots: count kept" }, { "land target verify: KEPT ADJACENT LAND COUNT WAS STALE" } };
+		bridgedProfileAdd(&aSamples[0], 0);
+		if (isLandTargetVerify() && (m_aiAdjacentLandPlots[eTeam] != AI_countAdjacentLandPlots(eTeam)))
+		{
+			bridgedProfileAdd(&aSamples[1], 0);
+		}
+#endif
+		return m_aiAdjacentLandPlots[eTeam];
+	}
+
+	m_aiAdjacentLandPlots[eTeam] = AI_countAdjacentLandPlots(eTeam);
+	m_aiAdjacentLandPlotsEpoch[eTeam] = iStamp;
+	return m_aiAdjacentLandPlots[eTeam];
+}
+
+
+int CvTeamAI::AI_countAdjacentLandPlots(TeamTypes eTeam) const
 {
 	PROFILE_FUNC();
 
