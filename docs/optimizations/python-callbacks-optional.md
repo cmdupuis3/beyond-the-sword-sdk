@@ -30,7 +30,8 @@ the stock game. A mod can leave each one out with a global define set to 1, in i
 ## What differs from stock
 Nothing as built: a define that is missing or 0 leaves its call on. Setting one for a call
 the mod's Python does use switches that Python off, so check the mod's Python first. The
-`cityDoTurn` event is not affected. Sword of Islam can set all but
+`cityDoTurn` event and others are in [more optional Python calls](python-calls-optional-more.md).
+Sword of Islam can set all but
 `SKIP_AI_UNIT_UPDATE_CALLBACK`: its `AI_unitUpdate` moves the inquisitors.
 
 ## Measured
