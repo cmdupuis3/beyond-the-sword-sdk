@@ -1254,6 +1254,8 @@ static bool pathIsDest(const void* pointer, FAStar* finder, int iX, int iY)
 
 
 int g_iAttitudeEpoch = 0;
+int g_iLandTargetEpoch = 0;
+int g_aiLandTargetTeamEpoch[MAX_TEAMS] = { 0 };
 
 
 int pathDestValid(int iToX, int iToY, const void* pointer, FAStar* finder)

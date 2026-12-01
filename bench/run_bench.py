@@ -188,17 +188,21 @@ def main():
         profile = RESULTS / f'{args.label}.profile.tsv'
         profile.unlink(missing_ok=True)
         env['BRIDGED_PROFILE_LOG'] = str(profile)
+        # also next to the DLL: a game Steam starts again does not get this environment
+        (MOD / 'Assets' / 'BRIDGED_PROFILE_LOG.txt').write_text(str(profile) + '\n', encoding='ascii')
 
     env.pop('BRIDGED_PGO_RAW', None)
     if args.pgo_train:
         raw = RESULTS / f'{args.label}.profraw'
         raw.unlink(missing_ok=True)
         env['BRIDGED_PGO_RAW'] = str(raw)
+        (MOD / 'Assets' / 'BRIDGED_PGO_RAW.txt').write_text(str(raw) + '\n', encoding='ascii')
 
     started = time.monotonic()
     process = subprocess.Popen([str(exe), f'/ALTROOT={ALTROOT}'], cwd=str(args.bts_dir), env=env)
     outcome = 'timeout'
     seen_init = False
+    missing = 0
     while time.monotonic() - started < args.timeout:
         time.sleep(2)
         text = log.read_text(encoding='latin-1') if log.exists() else ''
@@ -211,10 +215,15 @@ def main():
         if 'DONE' in text:
             outcome = 'done'
             break
-        # The Steam build may hand over to a second process, so trust the process list.
+        # The Steam build may hand over to a second process, so trust the process list; the
+        # second one can take some seconds to appear, so the game must be missing three times.
         if process.poll() is not None and not game_running():
-            outcome = 'game exited'
-            break
+            missing += 1
+            if missing >= 3:
+                outcome = 'game exited'
+                break
+        else:
+            missing = 0
     # The game keeps playing past the turn count, so it is stopped here.
     if game_running():
         kill_game()
