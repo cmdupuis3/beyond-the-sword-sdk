@@ -1257,6 +1257,93 @@ int g_iAttitudeEpoch = 0;
 int g_iLandTargetEpoch = 0;
 int g_aiLandTargetTeamEpoch[MAX_TEAMS] = { 0 };
 
+int g_aiNextPlayerSlotInUse[MAX_PLAYERS + 1];
+int g_aiNextTeamSlotInUse[MAX_TEAMS + 1];
+
+static void fillNextSlots(int* aiNext, const bool* abInUse, int iNumSlots)
+{
+	int iNext = iNumSlots;
+	aiNext[iNumSlots] = iNumSlots;
+	for (int iI = iNumSlots - 1; iI >= 0; iI--)
+	{
+		if (abInUse[iI])
+		{
+			iNext = iI;
+		}
+		aiNext[iI] = iNext;
+	}
+}
+
+void resetSlotsInUse()
+{
+	bool abPlayers[MAX_PLAYERS];
+	bool abTeams[MAX_TEAMS];
+	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	{
+		abPlayers[iI] = true;
+	}
+	for (int iI = 0; iI < MAX_TEAMS; iI++)
+	{
+		abTeams[iI] = true;
+	}
+	fillNextSlots(g_aiNextPlayerSlotInUse, abPlayers, MAX_PLAYERS);
+	fillNextSlots(g_aiNextTeamSlotInUse, abTeams, MAX_TEAMS);
+}
+
+// every slot is in use until they are first worked out
+static struct SlotsInUseStart { SlotsInUseStart() { resetSlotsInUse(); } } s_kSlotsInUseStart;
+
+void updateSlotsInUse()
+{
+	if (!CvPlayerAI::areStaticsInitialized() || !CvTeamAI::areStaticsInitialized())
+	{
+		return;	// every slot counts as in use until then
+	}
+
+	bool abPlayers[MAX_PLAYERS];
+	bool abTeams[MAX_TEAMS];
+	for (int iI = 0; iI < MAX_TEAMS; iI++)
+	{
+		const CvTeam& kTeam = GET_TEAM((TeamTypes)iI);
+		abTeams[iI] = (kTeam.isAlive() || kTeam.isEverAlive());
+	}
+	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	{
+		const CvPlayer& kPlayer = GET_PLAYER((PlayerTypes)iI);
+		abPlayers[iI] = (kPlayer.isAlive() || kPlayer.isEverAlive() || kPlayer.isHuman());
+		if (abPlayers[iI] && (kPlayer.getTeam() != NO_TEAM))
+		{
+			abTeams[kPlayer.getTeam()] = true;
+		}
+	}
+	fillNextSlots(g_aiNextPlayerSlotInUse, abPlayers, MAX_PLAYERS);
+	fillNextSlots(g_aiNextTeamSlotInUse, abTeams, MAX_TEAMS);
+}
+
+#ifdef BRIDGED_PROFILE
+void verifySlotsInUse()
+{
+	static BridgedProfileSample aSamples[2] = { { "slots in use verify: checked" }, { "slots in use verify: SLOT IN USE SKIPPED" } };
+	bridgedProfileAdd(&aSamples[0], 0);
+	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	{
+		const CvPlayer& kPlayer = GET_PLAYER((PlayerTypes)iI);
+		if ((kPlayer.isAlive() || kPlayer.isEverAlive() || kPlayer.isHuman()) && (nextPlayerSlotInUse(iI - 1, MAX_PLAYERS) != iI))
+		{
+			bridgedProfileAdd(&aSamples[1], 0);
+		}
+	}
+	for (int iI = 0; iI < MAX_TEAMS; iI++)
+	{
+		const CvTeam& kTeam = GET_TEAM((TeamTypes)iI);
+		if ((kTeam.isAlive() || kTeam.isEverAlive() || kTeam.isHuman()) && (nextTeamSlotInUse(iI - 1, MAX_TEAMS) != iI))
+		{
+			bridgedProfileAdd(&aSamples[1], 0);
+		}
+	}
+}
+#endif
+
 
 int pathDestValid(int iToX, int iToY, const void* pointer, FAStar* finder)
 {

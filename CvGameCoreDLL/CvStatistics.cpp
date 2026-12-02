@@ -361,7 +361,7 @@ void CvStatistics::setEra(EraTypes eEra)
 void CvStatistics::setVictory( TeamTypes eWinner, VictoryTypes eVictory )
 {
 	// Report a victory for all players on this team...
-	for (int i = 0; i < MAX_CIV_PLAYERS; ++i)
+	for (int i = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); i < MAX_CIV_PLAYERS; i = nextPlayerSlotInUse(i, MAX_CIV_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)i).isEverAlive())
 		{
@@ -428,7 +428,7 @@ void CvStatistics::read(FDataStreamBase* pStream)
 	m_GameRecord.read(pStream);
 
 	// Read player data into records
-	for (int i = 0; i < MAX_PLAYERS; ++i)
+	for (int i = nextPlayerSlotInUse(-1, MAX_PLAYERS); i < MAX_PLAYERS; i = nextPlayerSlotInUse(i, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)i).isEverAlive())
 		{
@@ -443,7 +443,7 @@ void CvStatistics::write(FDataStreamBase* pStream)
 	m_GameRecord.write(pStream);
 
 	// Write player data into records
-	for (int i = 0; i < MAX_PLAYERS; ++i)
+	for (int i = nextPlayerSlotInUse(-1, MAX_PLAYERS); i < MAX_PLAYERS; i = nextPlayerSlotInUse(i, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)i).isEverAlive())
 		{

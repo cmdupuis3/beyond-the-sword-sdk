@@ -1303,7 +1303,7 @@ bool CvDLLButtonPopup::launchDiploVotePopup(CvPopup* pPopup, CvPopupInfo &info)
 	gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, pVoteTriggered->kVoteOption.szText);
 	if (GC.getGameINLINE().isTeamVote(eVote))
 	{
-		for (int iI = 0; iI < MAX_CIV_TEAMS; iI++)
+		for (int iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 		{
 			if (GET_TEAM((TeamTypes)iI).isAlive())
 			{
@@ -1318,7 +1318,7 @@ bool CvDLLButtonPopup::launchDiploVotePopup(CvPopup* pPopup, CvPopupInfo &info)
 			}
 		}
 
-		for (int iI = 0; iI < MAX_CIV_TEAMS; iI++)
+		for (int iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 		{
 			if (GET_TEAM((TeamTypes)iI).isAlive())
 			{
@@ -2254,7 +2254,7 @@ bool CvDLLButtonPopup::launchDiplomacyPopup(CvPopup* pPopup, CvPopupInfo &info)
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iI < MAX_CIV_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_CIV_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{

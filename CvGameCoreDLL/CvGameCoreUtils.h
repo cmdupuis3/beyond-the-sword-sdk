@@ -446,6 +446,35 @@ inline void invalidateLandTargets() { g_iLandTargetEpoch++; }
 inline void invalidateLandTargets(TeamTypes eTeam) { if (eTeam != NO_TEAM) { g_aiLandTargetTeamEpoch[eTeam]++; } }
 inline int getLandTargetStamp(TeamTypes eTeam1, TeamTypes eTeam2) { return g_iLandTargetEpoch + g_aiLandTargetTeamEpoch[eTeam1] + g_aiLandTargetTeamEpoch[eTeam2]; }
 
+// The player slots in use: a player that is alive, has ever been alive, or is human; and the
+// team slots in use: a team that is or has been alive, or has such a player. The stock code
+// loops over every slot and skips the ones not alive. Such loops step through the slots in
+// use instead, in the same ascending order:
+//   for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
+// A slot not in use is not alive, so a loop that only acts on live players (or ever live ones,
+// or human ones) does the same. Each step is one look-up in a table of the next slot in use
+// from each slot, so a slot that comes into use during such a loop is still visited if its
+// turn has not passed, as before. updateSlotsInUse() works the tables out again; it is called
+// wherever a player's or team's alive, ever-alive, human or team value changes.
+extern int g_aiNextPlayerSlotInUse[MAX_PLAYERS + 1];	// [i]: the lowest player slot in use at i or above; MAX_PLAYERS if none
+extern int g_aiNextTeamSlotInUse[MAX_TEAMS + 1];
+void updateSlotsInUse();
+void resetSlotsInUse();	// every slot in use, until updateSlotsInUse()
+#ifdef BRIDGED_PROFILE
+void verifySlotsInUse();	// counts slots in use that the tables skip
+#endif
+// The lowest slot in use above iLast (-1 for the first), or iBound when there is none below it.
+inline int nextPlayerSlotInUse(int iLast, int iBound)
+{
+	const int iNext = g_aiNextPlayerSlotInUse[iLast + 1];
+	return (iNext < iBound) ? iNext : iBound;
+}
+inline int nextTeamSlotInUse(int iLast, int iBound)
+{
+	const int iNext = g_aiNextTeamSlotInUse[iLast + 1];
+	return (iNext < iBound) ? iNext : iBound;
+}
+
 int pathDestValid(int iToX, int iToY, const void* pointer, FAStar* finder);
 int pathHeuristic(int iFromX, int iFromY, int iToX, int iToY);
 int pathCost(FAStarNode* parent, FAStarNode* node, int data, const void* pointer, FAStar* finder);

@@ -3628,7 +3628,7 @@ void CvDLLWidgetData::parseNationalityHelp(CvWidgetDataStruct &widgetDataStruct,
 
 	if (pHeadSelectedCity != NULL)
 	{
-		for (iI = 0; iI < MAX_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{

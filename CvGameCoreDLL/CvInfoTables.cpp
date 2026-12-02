@@ -467,7 +467,7 @@ void CvInfoTables::infosChanged()
 void CvInfoTables::prepare()
 {
 	tables();
-	for (int iTeam = 0; iTeam < MAX_TEAMS; iTeam++)
+	for (int iTeam = nextTeamSlotInUse(-1, MAX_TEAMS); iTeam < MAX_TEAMS; iTeam = nextTeamSlotInUse(iTeam, MAX_TEAMS))
 	{
 		if (GET_TEAM((TeamTypes)iTeam).isAlive())
 		{

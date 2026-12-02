@@ -61,7 +61,7 @@ void CvGame::updateColoredPlots()
 				if (GET_PLAYER(getActivePlayer()).getAdvancedStartCityCost(true, pLoopPlot) > 0)
 				{
 					bool bStartingPlot = false;
-					for (int iPlayer = 0; iPlayer < MAX_PLAYERS; ++iPlayer)
+					for (int iPlayer = nextPlayerSlotInUse(-1, MAX_PLAYERS); iPlayer < MAX_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_PLAYERS))
 					{
 						CvPlayer& kPlayer = GET_PLAYER((PlayerTypes) iPlayer);
 						if (kPlayer.isAlive() && getActiveTeam() == kPlayer.getTeam())

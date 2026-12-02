@@ -511,7 +511,7 @@ bool CvSelectionGroup::showMoves() const
 		return false;
 	}
 
-	for (int iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+	for (int iI = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iI < MAX_CIV_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_CIV_PLAYERS))
 	{
 		CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iI);
 		if (kLoopPlayer.isAlive())

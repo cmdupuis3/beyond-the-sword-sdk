@@ -31,6 +31,7 @@ void CvTeamAI::initStatics()
 void CvTeamAI::freeStatics()
 {
 	SAFE_DELETE_ARRAY(m_aTeams);
+	resetSlotsInUse();	// every slot counts as in use until worked out again: see updateSlotsInUse()
 }
 
 // inlined for performance reasons
@@ -190,7 +191,7 @@ void CvTeamAI::AI_makeAssignWorkDirty()
 {
 	int iI;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -229,7 +230,7 @@ void CvTeamAI::AI_updateAreaTargets()
 {
 	int iI;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -249,7 +250,7 @@ int CvTeamAI::AI_countFinancialTrouble() const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -274,7 +275,7 @@ int CvTeamAI::AI_countMilitaryWeight(CvArea* pArea) const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -293,7 +294,7 @@ bool CvTeamAI::AI_isAnyCapitalAreaAlone() const
 {
 	int iI;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -315,7 +316,7 @@ bool CvTeamAI::AI_isPrimaryArea(CvArea* pArea) const
 {
 	int iI;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -439,7 +440,7 @@ AreaAITypes CvTeamAI::AI_calculateAreaAIType(CvArea* pArea, bool bPreparingTotal
 
 		iAreaCities = countNumCitiesByArea(pArea);
 
-		for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+		for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 		{
 			if (GET_TEAM((TeamTypes)iI).isAlive())
 			{
@@ -747,7 +748,7 @@ int CvTeamAI::AI_calculateCapitalProximity(TeamTypes eTeam) const
 	int iMinDistance = MAX_INT;
 	int iMaxDistance = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -757,7 +758,7 @@ int CvTeamAI::AI_calculateCapitalProximity(TeamTypes eTeam) const
 
 				if (pOurCapitalCity != NULL)
 				{
-					for (iJ = 0; iJ < MAX_PLAYERS; iJ++)
+					for (iJ = nextPlayerSlotInUse(-1, MAX_PLAYERS); iJ < MAX_PLAYERS; iJ = nextPlayerSlotInUse(iJ, MAX_PLAYERS))
 					{
 						if (GET_PLAYER((PlayerTypes)iJ).isAlive())
 						{
@@ -856,7 +857,7 @@ bool CvTeamAI::AI_shareWar(TeamTypes eTeam) const
 {
 	int iI;
 
-	for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+	for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 	{
 		if (GET_TEAM((TeamTypes)iI).isAlive() && !GET_TEAM((TeamTypes)iI).isMinorCiv())
 		{
@@ -885,13 +886,13 @@ AttitudeTypes CvTeamAI::AI_getAttitude(TeamTypes eTeam, bool bForced) const
 	iAttitude = 0;
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
 			if (GET_PLAYER((PlayerTypes)iI).getTeam() == getID())
 			{
-				for (iJ = 0; iJ < MAX_PLAYERS; iJ++)
+				for (iJ = nextPlayerSlotInUse(-1, MAX_PLAYERS); iJ < MAX_PLAYERS; iJ = nextPlayerSlotInUse(iJ, MAX_PLAYERS))
 				{
 					if (GET_PLAYER((PlayerTypes)iJ).isAlive() && iI != iJ)
 					{
@@ -927,13 +928,13 @@ int CvTeamAI::AI_getAttitudeVal(TeamTypes eTeam, bool bForced) const
 	iAttitudeVal = 0;
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
 			if (GET_PLAYER((PlayerTypes)iI).getTeam() == getID())
 			{
-				for (iJ = 0; iJ < MAX_PLAYERS; iJ++)
+				for (iJ = nextPlayerSlotInUse(-1, MAX_PLAYERS); iJ < MAX_PLAYERS; iJ = nextPlayerSlotInUse(iJ, MAX_PLAYERS))
 				{
 					if (GET_PLAYER((PlayerTypes)iJ).isAlive())
 					{
@@ -968,13 +969,13 @@ int CvTeamAI::AI_getMemoryCount(TeamTypes eTeam, MemoryTypes eMemory) const
 	iMemoryCount = 0;
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
 			if (GET_PLAYER((PlayerTypes)iI).getTeam() == getID())
 			{
-				for (iJ = 0; iJ < MAX_PLAYERS; iJ++)
+				for (iJ = nextPlayerSlotInUse(-1, MAX_PLAYERS); iJ < MAX_PLAYERS; iJ = nextPlayerSlotInUse(iJ, MAX_PLAYERS))
 				{
 					if (GET_PLAYER((PlayerTypes)iJ).isAlive())
 					{
@@ -1020,7 +1021,7 @@ int CvTeamAI::AI_chooseElection(const VoteSelectionData& kVoteSelectionData) con
 
 		if (!GC.getGameINLINE().isTeamVote(eVote))
 		{
-			for (int iJ = 0; iJ < MAX_PLAYERS; iJ++)
+			for (int iJ = nextPlayerSlotInUse(-1, MAX_PLAYERS); iJ < MAX_PLAYERS; iJ = nextPlayerSlotInUse(iJ, MAX_PLAYERS))
 			{
 				if (GET_PLAYER((PlayerTypes)iJ).isAlive())
 				{
@@ -1124,7 +1125,7 @@ int CvTeamAI::AI_startWarVal(TeamTypes eTeam) const
 	}
 	
 	int iMaxCultureVictoryAdjustment = 1;
-	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -1180,7 +1181,7 @@ int CvTeamAI::AI_endWarVal(TeamTypes eTeam) const
 		bool bDagger = false;
 		
 		bool bAnyFinancialTrouble = false;
-		for (int iI = 0; iI < MAX_PLAYERS; iI++)
+		for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -1339,7 +1340,7 @@ int CvTeamAI::AI_techTradeVal(TechTypes eTech, TeamTypes eTeam) const
 	iKnownCount = 0;
 	iPossibleKnownCount = 0;
 
-	for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+	for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 	{
 		if (GET_TEAM((TeamTypes)iI).isAlive())
 		{
@@ -1428,7 +1429,7 @@ DenialTypes CvTeamAI::AI_techTrade(TechTypes eTech, TeamTypes eTeam) const
 
 	eAttitude = AI_getAttitude(eTeam);
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -1461,7 +1462,7 @@ DenialTypes CvTeamAI::AI_techTrade(TechTypes eTech, TeamTypes eTeam) const
 		iKnownCount = 0;
 		iPossibleKnownCount = 0;
 
-		for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+		for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 		{
 			if (GET_TEAM((TeamTypes)iI).isAlive())
 			{
@@ -1629,7 +1630,7 @@ DenialTypes CvTeamAI::AI_mapTrade(TeamTypes eTeam) const
 
 	eAttitude = AI_getAttitude(eTeam);
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -1661,7 +1662,7 @@ DenialTypes CvTeamAI::AI_vassalTrade(TeamTypes eTeam) const
 
 	CvTeamAI& kMasterTeam = GET_TEAM(eTeam);
 
-	for (int iLoopTeam = 0; iLoopTeam < MAX_TEAMS; iLoopTeam++)
+	for (int iLoopTeam = nextTeamSlotInUse(-1, MAX_TEAMS); iLoopTeam < MAX_TEAMS; iLoopTeam = nextTeamSlotInUse(iLoopTeam, MAX_TEAMS))
 	{
 		CvTeam& kLoopTeam = GET_TEAM((TeamTypes)iLoopTeam);
 		if (kLoopTeam.isAlive() && iLoopTeam != getID() && iLoopTeam != kMasterTeam.getID())
@@ -1727,7 +1728,7 @@ DenialTypes CvTeamAI::AI_surrenderTrade(TeamTypes eTeam, int iPowerMultiplier) c
 
 	CvTeam& kMasterTeam = GET_TEAM(eTeam);
 
-	for (int iLoopTeam = 0; iLoopTeam < MAX_TEAMS; iLoopTeam++)
+	for (int iLoopTeam = nextTeamSlotInUse(-1, MAX_TEAMS); iLoopTeam < MAX_TEAMS; iLoopTeam = nextTeamSlotInUse(iLoopTeam, MAX_TEAMS))
 	{
 		CvTeam& kLoopTeam = GET_TEAM((TeamTypes)iLoopTeam);
 		if (kLoopTeam.isAlive() && iLoopTeam != getID() && iLoopTeam != kMasterTeam.getID())
@@ -1766,7 +1767,7 @@ DenialTypes CvTeamAI::AI_surrenderTrade(TeamTypes eTeam, int iPowerMultiplier) c
 	{
 		int iPersonalityModifier = 0;
 		int iMembers = 0;
-		for (int iI = 0; iI < MAX_PLAYERS; iI++)
+		for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -1955,7 +1956,7 @@ DenialTypes CvTeamAI::AI_surrenderTrade(TeamTypes eTeam, int iPowerMultiplier) c
 
 		AttitudeTypes eModifiedAttitude = CvPlayerAI::AI_getAttitudeFromValue(AI_getAttitudeVal(eTeam, false) + iAttitudeModifier);
 
-		for (int iI = 0; iI < MAX_PLAYERS; iI++)
+		for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -2191,7 +2192,7 @@ int CvTeamAI::AI_declareWarTradeVal(TeamTypes eWarTeam, TeamTypes eTeam) const
 	{
 		iValue *= 2;
 	
-		for (int iI = 0; iI < MAX_CIV_TEAMS; iI++)
+		for (int iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 		{
 			if (GET_TEAM((TeamTypes)iI).isAlive())
 			{
@@ -2277,7 +2278,7 @@ DenialTypes CvTeamAI::AI_declareWarTrade(TeamTypes eWarTeam, TeamTypes eTeam, bo
 
 	eAttitude = AI_getAttitude(eTeam);
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -2293,7 +2294,7 @@ DenialTypes CvTeamAI::AI_declareWarTrade(TeamTypes eWarTeam, TeamTypes eTeam, bo
 
 	eAttitudeThem = AI_getAttitude(eWarTeam);
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -2361,7 +2362,7 @@ DenialTypes CvTeamAI::AI_openBordersTrade(TeamTypes eTeam) const
 
 	eAttitude = AI_getAttitude(eTeam);
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -2411,7 +2412,7 @@ DenialTypes CvTeamAI::AI_defensivePactTrade(TeamTypes eTeam) const
 
 	eAttitude = AI_getAttitude(eTeam);
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -2467,7 +2468,7 @@ DenialTypes CvTeamAI::AI_permanentAllianceTrade(TeamTypes eTeam) const
 
 	eAttitude = AI_getAttitude(eTeam);
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -2824,7 +2825,7 @@ void CvTeamAI::AI_setWarPlan(TeamTypes eIndex, WarPlanTypes eNewValue, bool bWar
 
 			AI_updateAreaStragies();
 
-			for (iI = 0; iI < MAX_PLAYERS; iI++)
+			for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 			{
 				if (GET_PLAYER((PlayerTypes)iI).isAlive())
 				{
@@ -2855,13 +2856,13 @@ int CvTeamAI::AI_teamCloseness(TeamTypes eIndex, int iMaxDistance) const
 	
 	FAssert(eIndex != getID());
 	int iValue = 0;
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
 			if (GET_PLAYER((PlayerTypes)iI).getTeam() == getID())
 			{
-				for (iJ = 0; iJ < MAX_PLAYERS; iJ++)
+				for (iJ = nextPlayerSlotInUse(-1, MAX_PLAYERS); iJ < MAX_PLAYERS; iJ = nextPlayerSlotInUse(iJ, MAX_PLAYERS))
 				{
 					if (GET_PLAYER((PlayerTypes)iJ).isAlive())
 					{
@@ -2936,7 +2937,7 @@ int CvTeamAI::AI_noTechTradeThreshold() const
 	iRand = 0;
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -2966,7 +2967,7 @@ int CvTeamAI::AI_techTradeKnownPercent() const
 	iRand = 0;
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -2996,7 +2997,7 @@ int CvTeamAI::AI_maxWarRand() const
 	iRand = 0;
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -3026,7 +3027,7 @@ int CvTeamAI::AI_maxWarNearbyPowerRatio() const
 	iRand = 0;
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -3056,7 +3057,7 @@ int CvTeamAI::AI_maxWarDistantPowerRatio() const
 	iRand = 0;
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -3086,7 +3087,7 @@ int CvTeamAI::AI_maxWarMinAdjacentLandPercent() const
 	iRand = 0;
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -3116,7 +3117,7 @@ int CvTeamAI::AI_limitedWarRand() const
 	iRand = 0;
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -3146,7 +3147,7 @@ int CvTeamAI::AI_limitedWarPowerRatio() const
 	iRand = 0;
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -3176,7 +3177,7 @@ int CvTeamAI::AI_dogpileWarRand() const
 	iRand = 0;
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -3206,7 +3207,7 @@ int CvTeamAI::AI_makePeaceRand() const
 	iRand = 0;
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -3236,7 +3237,7 @@ int CvTeamAI::AI_noWarAttitudeProb(AttitudeTypes eAttitude) const
 	iProb = 0;
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -3261,7 +3262,7 @@ void CvTeamAI::AI_doCounter()
 {
 	int iI;
 
-	for (iI = 0; iI < MAX_TEAMS; iI++)
+	for (iI = nextTeamSlotInUse(-1, MAX_TEAMS); iI < MAX_TEAMS; iI = nextTeamSlotInUse(iI, MAX_TEAMS))
 	{
 		if (GET_TEAM((TeamTypes)iI).isAlive())
 		{
@@ -3354,7 +3355,7 @@ void CvTeamAI::AI_doWar()
 		}
 	}
 
-	for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+	for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 	{
 		if (GET_TEAM((TeamTypes)iI).isAlive())
 		{
@@ -3442,7 +3443,7 @@ void CvTeamAI::AI_doWar()
 		}
 	}
 
-	for (iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iI < MAX_CIV_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_CIV_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -3457,7 +3458,7 @@ void CvTeamAI::AI_doWar()
 	int iHighUnitSpendingPercent = 0;
 	int iLowUnitSpendingPercent = 0;
 	
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -3478,7 +3479,7 @@ void CvTeamAI::AI_doWar()
 	{
 		if (GC.getGameINLINE().getSorenRandNum(AI_makePeaceRand(), "AI Make Peace") == 0)
 		{
-			for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+			for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 			{
 				if (GET_TEAM((TeamTypes)iI).isAlive())
 				{
@@ -3542,7 +3543,7 @@ void CvTeamAI::AI_doWar()
 		int iDaggerCount = 0;
 		int iGetBetterUnitsCount = 0;
 		bool bFinalWar = false;
-		for (iI = 0; iI < MAX_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -3670,7 +3671,7 @@ void CvTeamAI::AI_doWar()
 
 				for (iPass = 0; iPass < 3; iPass++)
 				{
-					for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+					for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 					{
 						if (GET_TEAM((TeamTypes)iI).isAlive())
 						{
@@ -3728,7 +3729,7 @@ void CvTeamAI::AI_doWar()
 				iBestValue = 0;
 				eBestTeam = NO_TEAM;
 
-				for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+				for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 				{
 					if (GET_TEAM((TeamTypes)iI).isAlive())
 					{
@@ -3775,7 +3776,7 @@ void CvTeamAI::AI_doWar()
 				iBestValue = 0;
 				eBestTeam = NO_TEAM;
 
-				for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+				for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 				{
 					if (GET_TEAM((TeamTypes)iI).isAlive())
 					{
@@ -3793,7 +3794,7 @@ void CvTeamAI::AI_doWar()
 											{
 												iDogpilePower = iOurPower;
 
-												for (iJ = 0; iJ < MAX_CIV_TEAMS; iJ++)
+												for (iJ = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iJ < MAX_CIV_TEAMS; iJ = nextTeamSlotInUse(iJ, MAX_CIV_TEAMS))
 												{
 													if (GET_TEAM((TeamTypes)iJ).isAlive())
 													{

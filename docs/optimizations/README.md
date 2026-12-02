@@ -45,6 +45,7 @@
 | [Enemy-team word and team index loops](team-index.md) | 1 | not measured | late | low |
 | [Groups heading for a plot counted per plot](mission-target-counts.md) | 1 | not measured | late | low |
 | [Land-target answers kept until their plots or cities change](land-target-answers.md) | 1 | grows | late | low |
+| [Loops over players skip the slots never in use](slots-in-use.md) | 1 | not measured | not measured | low |
 | [Other explorers' targets listed once per decision](explorer-targets-once.md) | 1 | flat | not measured | low |
 | [Plot grid tables known at compile time](plot-grid-tables.md) | 1 | not measured | const | low |
 | [Plot yields in one call](plot-yields-in-one-call.md) | 1 | not measured | late | low |

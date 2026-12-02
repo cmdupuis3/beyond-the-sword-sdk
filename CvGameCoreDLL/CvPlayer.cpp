@@ -163,7 +163,7 @@ void CvPlayer::init(PlayerTypes eID)
 					{
 						iValue = (1 + GC.getGameINLINE().getSorenRandNum(10000, "Choosing Personality"));
 
-						for (iJ = 0; iJ < MAX_CIV_PLAYERS; iJ++)
+						for (iJ = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iJ < MAX_CIV_PLAYERS; iJ = nextPlayerSlotInUse(iJ, MAX_CIV_PLAYERS))
 						{
 							if (GET_PLAYER((PlayerTypes)iJ).isAlive())
 							{
@@ -476,6 +476,10 @@ void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 
 	m_bAlive = false;
 	m_bEverAlive = false;
+	if (!bConstructorCall)
+	{
+		updateSlotsInUse();	// see CvGameCoreUtils.h
+	}
 	m_bTurnActive = false;
 	m_bAutoMoves = false;
 	m_bEndTurn = false;
@@ -1352,7 +1356,7 @@ void CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bTrade, bool b
 							{
 								bool bForceUnowned = false;
 
-								for (iI = 0; iI < MAX_PLAYERS; iI++)
+								for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 								{
 									if (GET_PLAYER((PlayerTypes)iI).isAlive())
 									{
@@ -1395,7 +1399,7 @@ void CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bTrade, bool b
 
 		szName.Format(L"%s (%s)", pOldCity->getName().GetCString(), GET_PLAYER(pOldCity->getOwnerINLINE()).getName());
 
-		for (iI = 0; iI < MAX_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -2250,6 +2254,7 @@ void CvPlayer::updateHuman()
 	{
 		m_bHuman = GC.getInitCore().getHuman(getID());
 	}
+	updateSlotsInUse();	// see CvGameCoreUtils.h
 }
 
 bool CvPlayer::isBarbarian() const
@@ -3413,7 +3418,7 @@ int CvPlayer::countPotentialForeignTradeCities(CvArea* pIgnoreArea) const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+	for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 	{
 		if (GET_TEAM((TeamTypes)iI).isAlive())
 		{
@@ -3452,7 +3457,7 @@ int CvPlayer::countPotentialForeignTradeCitiesConnected() const
 
 	if (pCapitalCity != NULL)
 	{
-		for (iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iI < MAX_CIV_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_CIV_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -3668,7 +3673,7 @@ void CvPlayer::handleDiploEvent(DiploEventTypes eDiploEvent, PlayerTypes ePlayer
 		AI_changeMemoryCount(ePlayer, MEMORY_ACCEPTED_JOIN_WAR, 1);
 		GET_TEAM(GET_PLAYER(ePlayer).getTeam()).declareWar(((TeamTypes)iData1), false, WARPLAN_DOGPILE);
 
-		for (iI = 0; iI < MAX_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -3688,7 +3693,7 @@ void CvPlayer::handleDiploEvent(DiploEventTypes eDiploEvent, PlayerTypes ePlayer
 		AI_changeMemoryCount(ePlayer, MEMORY_ACCEPTED_STOP_TRADING, 1);
 		GET_PLAYER(ePlayer).stopTradingWithTeam((TeamTypes)iData1);
 
-		for (iI = 0; iI < MAX_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -4349,7 +4354,7 @@ void CvPlayer::stopTradingWithTeam(TeamTypes eTeam)
 		}
 	}
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -4523,7 +4528,7 @@ void CvPlayer::raze(CvCity* pCity)
 	{
 		if (pCity->isHolyCity((ReligionTypes)iI))
 		{
-			for (iJ = 0; iJ < MAX_PLAYERS; iJ++)
+			for (iJ = nextPlayerSlotInUse(-1, MAX_PLAYERS); iJ < MAX_PLAYERS; iJ = nextPlayerSlotInUse(iJ, MAX_PLAYERS))
 			{
 				if (GET_PLAYER((PlayerTypes)iJ).isAlive())
 				{
@@ -4542,7 +4547,7 @@ void CvPlayer::raze(CvCity* pCity)
 	swprintf(szBuffer, gDLL->getText("TXT_KEY_MISC_DESTROYED_CITY", pCity->getNameKey()).GetCString());
 	gDLL->getInterfaceIFace()->addMessage(getID(), true, GC.getEVENT_MESSAGE_TIME(), szBuffer, "AS2D_CITYRAZE", MESSAGE_TYPE_MAJOR_EVENT, ARTFILEMGR.getInterfaceArtInfo("WORLDBUILDER_CITY_EDIT")->getPath(), (ColorTypes)GC.getInfoTypeForString("COLOR_GREEN"), pCity->getX_INLINE(), pCity->getY_INLINE(), true, true);
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -6513,7 +6518,7 @@ int CvPlayer::calculateResearchModifier(TechTypes eTech) const
 	int iKnownCount = 0;
 	int iPossibleKnownCount = 0;
 
-	for (int iI = 0; iI < MAX_CIV_TEAMS; iI++)
+	for (int iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 	{
 		if (GET_TEAM((TeamTypes)iI).isAlive())
 		{
@@ -6831,7 +6836,7 @@ int CvPlayer::getResearchTurnsLeftTimes100(TechTypes eTech, bool bOverflow) cons
 	iResearchRate = 0;
 	iOverflow = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -7041,7 +7046,7 @@ int CvPlayer::getCivicPercentAnger(CivicTypes eCivic, bool bIgnore) const
 	iCount = 0;
 	iPossibleCount = 0;
 
-	for (iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iI < MAX_CIV_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_CIV_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -7880,7 +7885,7 @@ void CvPlayer::changeGoldenAgeTurns(int iChange)
 				CvEventReporter::getInstance().endGoldenAge(getID());
 			}
 
-			for (iI = 0; iI < MAX_PLAYERS; iI++)
+			for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 			{
 				if (GET_PLAYER((PlayerTypes)iI).isAlive())
 				{
@@ -8861,7 +8866,7 @@ void CvPlayer::updateWarWearinessPercentAnger()
 
 	if (!isBarbarian() && !isMinorCiv())
 	{
-		for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+		for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 		{
 			CvTeam& kTeam = GET_TEAM((TeamTypes)iI);
 			if (kTeam.isAlive() && !kTeam.isMinorCiv())
@@ -9648,6 +9653,7 @@ void CvPlayer::setAlive(bool bNewValue)
 	if (isAlive() != bNewValue)
 	{
 		m_bAlive = bNewValue;
+		updateSlotsInUse();	// see CvGameCoreUtils.h
 		invalidateAttitudeCache();	// see CvPlayerAI::AI_getAttitudeVal()
 		invalidateLandTargets();	// see CvTeamAI::AI_calculateAdjacentLandPlots()
 
@@ -9703,7 +9709,7 @@ void CvPlayer::setAlive(bool bNewValue)
 				{
 					szBuffer = gDLL->getText("TXT_KEY_MISC_CIV_DESTROYED", getCivilizationAdjectiveKey());
 
-					for (iI = 0; iI < MAX_PLAYERS; iI++)
+					for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 					{
 						if (GET_PLAYER((PlayerTypes)iI).isAlive())
 						{
@@ -10263,7 +10269,7 @@ void CvPlayer::setLastStateReligion(ReligionTypes eNewValue)
 			{
 				if (getLastStateReligion() != NO_RELIGION)
 				{
-					for (iI = 0; iI < MAX_PLAYERS; iI++)
+					for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 					{
 						if (GET_PLAYER((PlayerTypes)iI).isAlive())
 						{
@@ -10317,6 +10323,7 @@ void CvPlayer::updateTeamType()
 	}
 	// this player's units and plots may now count for another team: see the team index in CvMap.cpp
 	GC.getMapINLINE().setTeamIndexDirty();
+	updateSlotsInUse();	// see CvGameCoreUtils.h
 }
 
 void CvPlayer::setTeam(TeamTypes eTeam)
@@ -11721,7 +11728,7 @@ void CvPlayer::setCivics(CivicOptionTypes eIndex, CivicTypes eNewValue)
 				{
 					if (getCivics(eIndex) != GC.getCivilizationInfo(getCivilizationType()).getCivilizationInitialCivics(eIndex))
 					{
-						for (iI = 0; iI < MAX_PLAYERS; iI++)
+						for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 						{
 							if (GET_PLAYER((PlayerTypes)iI).isAlive())
 							{
@@ -14232,7 +14239,7 @@ void CvPlayer::doAdvancedStartAction(AdvancedStartActionTypes eAction, int iX, i
 				{
 					PlayerTypes eClosestPlayer = NO_PLAYER;
 					int iMinDistance = MAX_INT;
-					for (int iPlayer = 0; iPlayer < MAX_CIV_PLAYERS; iPlayer++)
+					for (int iPlayer = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iPlayer < MAX_CIV_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_CIV_PLAYERS))
 					{
 						CvPlayer& kPlayer = GET_PLAYER((PlayerTypes)iPlayer);
 						if (kPlayer.isAlive())
@@ -14828,7 +14835,7 @@ int CvPlayer::getAdvancedStartCityCost(bool bAdd, CvPlot* pPlot) const
 			PlayerTypes eClosestPlayer = NO_PLAYER;
 			int iClosestDistance = MAX_INT;
 
-			for (int iPlayer = 0; iPlayer < MAX_CIV_PLAYERS; ++iPlayer)
+			for (int iPlayer = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iPlayer < MAX_CIV_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_CIV_PLAYERS))
 			{
 				CvPlayer& kPlayer = GET_PLAYER((PlayerTypes)iPlayer);
 
@@ -15859,6 +15866,7 @@ void CvPlayer::read(FDataStreamBase* pStream)
 
 	pStream->Read(&m_bAlive);
 	pStream->Read(&m_bEverAlive);
+	updateSlotsInUse();	// see CvGameCoreUtils.h
 	pStream->Read(&m_bTurnActive);
 	pStream->Read(&m_bAutoMoves);
 	pStream->Read(&m_bEndTurn);
@@ -16695,7 +16703,7 @@ void CvPlayer::createGreatPeople(UnitTypes eGreatPersonUnit, bool bIncrementThre
 		GC.getGameINLINE().addReplayMessage(REPLAY_MESSAGE_MAJOR_EVENT, getID(), szReplayMessage, iX, iY, (ColorTypes)GC.getInfoTypeForString("COLOR_UNIT_TEXT"));
 	}
 
-	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -16887,7 +16895,7 @@ void CvPlayer::setTriggerFired(const EventTriggeredData& kTriggeredData, bool bO
 
 		if (!kTriggeredData.m_szGlobalText.empty())
 		{
-			for (int iPlayer = 0; iPlayer < MAX_CIV_PLAYERS; ++iPlayer)
+			for (int iPlayer = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iPlayer < MAX_CIV_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_CIV_PLAYERS))
 			{
 				CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iPlayer);
 
@@ -17240,7 +17248,7 @@ EventTriggeredData* CvPlayer::initTriggeredData(EventTriggerTypes eEventTrigger,
 	if (kTrigger.getNumUnitsGlobal() > 0)
 	{
 		int iNumUnits = 0;
-		for (int iPlayer = 0; iPlayer < MAX_CIV_PLAYERS; ++iPlayer)
+		for (int iPlayer = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iPlayer < MAX_CIV_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_CIV_PLAYERS))
 		{
 			CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iPlayer);
 
@@ -17266,7 +17274,7 @@ EventTriggeredData* CvPlayer::initTriggeredData(EventTriggerTypes eEventTrigger,
 	if (kTrigger.getNumBuildingsGlobal() > 0)
 	{
 		int iNumBuildings = 0;
-		for (int iPlayer = 0; iPlayer < MAX_CIV_PLAYERS; ++iPlayer)
+		for (int iPlayer = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iPlayer < MAX_CIV_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_CIV_PLAYERS))
 		{
 			CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iPlayer);
 
@@ -17847,7 +17855,7 @@ void CvPlayer::applyEvent(EventTypes eEvent, int iEventTriggeredId, bool bUpdate
 
 			if (iBeakers > 0)
 			{
-				for (int iI = 0; iI < MAX_CIV_PLAYERS; iI++)
+				for (int iI = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iI < MAX_CIV_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_CIV_PLAYERS))
 				{
 					if (GET_PLAYER((PlayerTypes)iI).isAlive())
 					{
@@ -18320,7 +18328,7 @@ void CvPlayer::applyEvent(EventTypes eEvent, int iEventTriggeredId, bool bUpdate
 			TeamTypes eWorstEnemy = GET_TEAM(GET_PLAYER(pTriggeredData->m_eOtherPlayer).getTeam()).AI_getWorstEnemy();
 			if (NO_TEAM != eWorstEnemy)
 			{
-				for (int iPlayer = 0; iPlayer < MAX_CIV_PLAYERS; ++iPlayer)
+				for (int iPlayer = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iPlayer < MAX_CIV_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_CIV_PLAYERS))
 				{
 					CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iPlayer);
 					if (kLoopPlayer.isAlive() && kLoopPlayer.getTeam() == eWorstEnemy)
@@ -18374,7 +18382,7 @@ void CvPlayer::applyEvent(EventTypes eEvent, int iEventTriggeredId, bool bUpdate
 			NO_CORPORATION != pTriggeredData->m_eCorporation ? GC.getCorporationInfo(pTriggeredData->m_eCorporation).getTextKeyWide() : L""
 			);
 
-		for (int iPlayer = 0; iPlayer < MAX_CIV_PLAYERS; ++iPlayer)
+		for (int iPlayer = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iPlayer < MAX_CIV_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_CIV_PLAYERS))
 		{
 			CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iPlayer);
 
@@ -19271,7 +19279,7 @@ int CvPlayer::getEventTriggerWeight(EventTriggerTypes eTrigger) const
 PlayerTypes CvPlayer::getSplitEmpirePlayer(int iAreaId) const
 {
 	// can't create different derivative civs on the same continent
-	for (int iPlayer = 0; iPlayer < MAX_CIV_PLAYERS; ++iPlayer)
+	for (int iPlayer = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iPlayer < MAX_CIV_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_CIV_PLAYERS))
 	{
 		CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iPlayer);
 		if (kLoopPlayer.isAlive() && kLoopPlayer.getParent() == getID())
@@ -19436,7 +19444,7 @@ bool CvPlayer::getSplitEmpireLeaders(CivLeaderArray& aLeaders) const
 
 				if (bLeaderValid)
 				{
-					for (int k = 0; k < MAX_CIV_PLAYERS; ++k)
+					for (int k = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); k < MAX_CIV_PLAYERS; k = nextPlayerSlotInUse(k, MAX_CIV_PLAYERS))
 					{
 						if (GET_PLAYER((PlayerTypes)k).isEverAlive() && GET_PLAYER((PlayerTypes)k).getPersonalityType() == j)
 						{
@@ -19518,7 +19526,7 @@ bool CvPlayer::splitEmpire(int iAreaId)
 		}
 
 		CvWString szMessage = gDLL->getText("TXT_KEY_MISC_EMPIRE_SPLIT", getNameKey(), GC.getCivilizationInfo(eBestCiv).getShortDescriptionKey(), GC.getLeaderHeadInfo(eBestLeader).getTextKeyWide());
-		for (int i = 0; i < MAX_CIV_PLAYERS; ++i)
+		for (int i = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); i < MAX_CIV_PLAYERS; i = nextPlayerSlotInUse(i, MAX_CIV_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)i).isAlive())
 			{
@@ -19555,7 +19563,7 @@ bool CvPlayer::splitEmpire(int iAreaId)
 			}
 		}
 
-		for (int iTeam = 0; iTeam < MAX_TEAMS; ++iTeam)
+		for (int iTeam = nextTeamSlotInUse(-1, MAX_TEAMS); iTeam < MAX_TEAMS; iTeam = nextTeamSlotInUse(iTeam, MAX_TEAMS))
 		{
 			CvTeam& kLoopTeam = GET_TEAM((TeamTypes)iTeam);
 
@@ -19795,7 +19803,7 @@ void CvPlayer::launch(VictoryTypes eVictory)
 
 	//message
 	CvWString szBuffer;
-	for(int i = 0; i < MAX_PLAYERS; ++i)
+	for (int i = nextPlayerSlotInUse(-1, MAX_PLAYERS); i < MAX_PLAYERS; i = nextPlayerSlotInUse(i, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)i).isAlive())
 		{
@@ -20799,7 +20807,7 @@ void CvPlayer::buildTradeTable(PlayerTypes eOtherPlayer, CLinkList<TradeData>& o
 		case TRADE_PEACE:
 			if (!isHuman())
 			{
-				for (int j = 0; j < MAX_CIV_TEAMS; j++)
+				for (int j = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); j < MAX_CIV_TEAMS; j = nextTeamSlotInUse(j, MAX_CIV_TEAMS))
 				{
 					if (GET_TEAM((TeamTypes)j).isAlive())
 					{
@@ -20820,7 +20828,7 @@ void CvPlayer::buildTradeTable(PlayerTypes eOtherPlayer, CLinkList<TradeData>& o
 		case TRADE_WAR:
 			if (!isHuman())
 			{
-				for (int j = 0; j < MAX_CIV_TEAMS; j++)
+				for (int j = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); j < MAX_CIV_TEAMS; j = nextTeamSlotInUse(j, MAX_CIV_TEAMS))
 				{
 					if (GET_TEAM((TeamTypes)j).isAlive())
 					{
@@ -20841,7 +20849,7 @@ void CvPlayer::buildTradeTable(PlayerTypes eOtherPlayer, CLinkList<TradeData>& o
 		case TRADE_EMBARGO:
 			if (!isHuman())
 			{
-				for (int j = 0; j < MAX_CIV_TEAMS; j++)
+				for (int j = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); j < MAX_CIV_TEAMS; j = nextTeamSlotInUse(j, MAX_CIV_TEAMS))
 				{
 					if (GET_TEAM((TeamTypes)j).isAlive())
 					{
@@ -21277,7 +21285,7 @@ void CvPlayer::getUnitLayerColors(GlobeLayerUnitOptionTypes eOption, std::vector
 	aIndicators.clear();
 
 	std::vector< std::vector<float> > aafPlayerPlotStrength(MAX_PLAYERS);
-	for (int i = 0; i < MAX_PLAYERS; i++)
+	for (int i = nextPlayerSlotInUse(-1, MAX_PLAYERS); i < MAX_PLAYERS; i = nextPlayerSlotInUse(i, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)i).isAlive())
 		{
@@ -21294,7 +21302,7 @@ void CvPlayer::getUnitLayerColors(GlobeLayerUnitOptionTypes eOption, std::vector
 
 	// Loop through all the players
 	CvWStringBuffer szBuffer;
-	for (int iPlayer = 0; iPlayer < MAX_PLAYERS; iPlayer++)
+	for (int iPlayer = nextPlayerSlotInUse(-1, MAX_PLAYERS); iPlayer < MAX_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iPlayer).isAlive())
 		{
@@ -21429,7 +21437,7 @@ void CvPlayer::getUnitLayerColors(GlobeLayerUnitOptionTypes eOption, std::vector
 
 	if (fMaxPlotStrength > 0)
 	{
-		for (int iPlayer = 0; iPlayer < MAX_PLAYERS; iPlayer++)
+		for (int iPlayer = nextPlayerSlotInUse(-1, MAX_PLAYERS); iPlayer < MAX_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iPlayer).isAlive())
 			{
@@ -21617,7 +21625,7 @@ void CvPlayer::getCultureLayerColors(std::vector<NiColorA>& aColors, std::vector
 		// how many people own this plot?
 		std::vector < std::pair<int,int> > plot_owners;
 		int iNumNonzeroOwners = 0;
-		for (int iPlayer = 0; iPlayer < MAX_CIV_PLAYERS; iPlayer++)
+		for (int iPlayer = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iPlayer < MAX_CIV_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_CIV_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iPlayer).isAlive())
 			{
