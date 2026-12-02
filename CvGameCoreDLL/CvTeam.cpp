@@ -163,6 +163,10 @@ void CvTeam::reset(TeamTypes eID, bool bConstructorCall)
 	invalidateAttitudeCache();	// see CvPlayerAI::AI_getAttitudeVal()
 	m_iAliveCount = 0;
 	m_iEverAliveCount = 0;
+	if (!bConstructorCall)
+	{
+		updateSlotsInUse();	// see CvGameCoreUtils.h
+	}
 	m_iNumCities = 0;
 	m_iTotalPopulation = 0;
 	m_iTotalLand = 0;
@@ -360,7 +364,7 @@ void CvTeam::addTeam(TeamTypes eTeam)
 	FAssert(eTeam != NO_TEAM);
 	FAssert(eTeam != getID());
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -667,7 +671,7 @@ void CvTeam::shareItems(TeamTypes eTeam)
 		setEspionagePointsAgainstTeam((TeamTypes)iTeam, std::max(GET_TEAM(eTeam).getEspionagePointsAgainstTeam((TeamTypes)iTeam), getEspionagePointsAgainstTeam((TeamTypes)iTeam)));
 	}
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -701,7 +705,7 @@ void CvTeam::shareItems(TeamTypes eTeam)
 		}
 	}
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -861,7 +865,7 @@ void CvTeam::doTurn()
 				iCount = 0;
 				iPossibleCount = 0;
 
-				for (iJ = 0; iJ < MAX_CIV_TEAMS; iJ++)
+				for (iJ = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iJ < MAX_CIV_TEAMS; iJ = nextTeamSlotInUse(iJ, MAX_CIV_TEAMS))
 				{
 					if (GET_TEAM((TeamTypes)iJ).isAlive())
 					{
@@ -884,7 +888,7 @@ void CvTeam::doTurn()
 		}
 	}
 
-	for (iI = 0; iI < MAX_TEAMS; iI++)
+	for (iI = nextTeamSlotInUse(-1, MAX_TEAMS); iI < MAX_TEAMS; iI = nextTeamSlotInUse(iI, MAX_TEAMS))
 	{
 		if (GET_TEAM((TeamTypes)iI).isAlive())
 		{
@@ -926,7 +930,7 @@ void CvTeam::updateYield()
 {
 	int iI;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -943,7 +947,7 @@ void CvTeam::updatePowerHealth()
 {
 	int iI;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -960,7 +964,7 @@ void CvTeam::updateCommerce()
 {
 	int iI;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -990,7 +994,7 @@ bool CvTeam::canChangeWarPeace(TeamTypes eTeam, bool bAllowVassal) const
 		return false;
 	}
 
-	for (int iLoopTeam = 0; iLoopTeam < MAX_CIV_TEAMS; ++iLoopTeam)
+	for (int iLoopTeam = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iLoopTeam < MAX_CIV_TEAMS; iLoopTeam = nextTeamSlotInUse(iLoopTeam, MAX_CIV_TEAMS))
 	{
 		CvTeam& kLoopTeam = GET_TEAM((TeamTypes)iLoopTeam);
 		if (kLoopTeam.isAlive())
@@ -1102,7 +1106,7 @@ void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 	PROFILE_FUNC();
 
 	// war is a matter for both sides' players to look at: see CvGame::updateTestEndTurn()
-	for (int iPlayer = 0; iPlayer < MAX_PLAYERS; iPlayer++)
+	for (int iPlayer = nextPlayerSlotInUse(-1, MAX_PLAYERS); iPlayer < MAX_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_PLAYERS))
 	{
 		CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iPlayer);
 		if (kLoopPlayer.isAlive() && ((kLoopPlayer.getTeam() == eTeam) || (kLoopPlayer.getTeam() == getID())))
@@ -1165,7 +1169,7 @@ void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 
 		GET_TEAM(eTeam).AI_setWarPlan(getID(), ((isBarbarian() || isMinorCiv()) ? WARPLAN_ATTACKED : WARPLAN_ATTACKED_RECENT));
 
-		for (iI = 0; iI < MAX_TEAMS; iI++)
+		for (iI = nextTeamSlotInUse(-1, MAX_TEAMS); iI < MAX_TEAMS; iI = nextTeamSlotInUse(iI, MAX_TEAMS))
 		{
 			if (GET_TEAM((TeamTypes)iI).isAlive())
 			{
@@ -1216,11 +1220,11 @@ void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 			gDLL->getInterfaceIFace()->setDirty(CityInfo_DIRTY_BIT, true);
 		}
 
-		for (iI = 0; iI < MAX_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
-				for (iJ = 0; iJ < MAX_PLAYERS; iJ++)
+				for (iJ = nextPlayerSlotInUse(-1, MAX_PLAYERS); iJ < MAX_PLAYERS; iJ = nextPlayerSlotInUse(iJ, MAX_PLAYERS))
 				{
 					if (GET_PLAYER((PlayerTypes)iJ).isAlive())
 					{
@@ -1234,11 +1238,11 @@ void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 			}
 		}
 
-		for (iI = 0; iI < MAX_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
-				for (iJ = 0; iJ < MAX_PLAYERS; iJ++)
+				for (iJ = nextPlayerSlotInUse(-1, MAX_PLAYERS); iJ < MAX_PLAYERS; iJ = nextPlayerSlotInUse(iJ, MAX_PLAYERS))
 				{
 					if (GET_PLAYER((PlayerTypes)iJ).isAlive())
 					{
@@ -1264,7 +1268,7 @@ void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 			}
 		}
 
-		for (iI = 0; iI < MAX_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -1275,7 +1279,7 @@ void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 			}
 		}
 
-		for (iI = 0; iI < MAX_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -1286,7 +1290,7 @@ void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 			}
 		}
 
-		for (iI = 0; iI < MAX_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -1303,7 +1307,7 @@ void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 			{
 				if (!isHuman())
 				{
-					for (iI = 0; iI < MAX_PLAYERS; iI++)
+					for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 					{
 						if (GET_PLAYER((PlayerTypes)iI).isAlive())
 						{
@@ -1329,7 +1333,7 @@ void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 			if (!isBarbarian() && !(GET_TEAM(eTeam).isBarbarian()) &&
 				  !isMinorCiv() && !(GET_TEAM(eTeam).isMinorCiv()))
 			{
-				for (iI = 0; iI < MAX_PLAYERS; iI++)
+				for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 				{
 					if (GET_PLAYER((PlayerTypes)iI).isAlive())
 					{
@@ -1358,7 +1362,7 @@ void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 
 		if (!(GET_TEAM(eTeam).isMinorCiv()))
 		{
-			for (iI = 0; iI < MAX_PLAYERS; iI++)
+			for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 			{
 				if (GET_PLAYER((PlayerTypes)iI).isAlive())
 				{
@@ -1401,7 +1405,7 @@ void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 
 		cancelDefensivePacts();
 
-		for (iI = 0; iI < MAX_TEAMS; iI++)
+		for (iI = nextTeamSlotInUse(-1, MAX_TEAMS); iI < MAX_TEAMS; iI = nextTeamSlotInUse(iI, MAX_TEAMS))
 		{
 			if (GET_TEAM((TeamTypes)iI).isAlive())
 			{
@@ -1486,7 +1490,7 @@ void CvTeam::makePeace(TeamTypes eTeam, bool bBumpUnits)
 			gDLL->getInterfaceIFace()->setDirty(CityInfo_DIRTY_BIT, true);
 		}
 
-		for (iI = 0; iI < MAX_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -1497,7 +1501,7 @@ void CvTeam::makePeace(TeamTypes eTeam, bool bBumpUnits)
 			}
 		}
 
-		for (iI = 0; iI < MAX_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -1508,7 +1512,7 @@ void CvTeam::makePeace(TeamTypes eTeam, bool bBumpUnits)
 			}
 		}
 
-		for (iI = 0; iI < MAX_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -1519,7 +1523,7 @@ void CvTeam::makePeace(TeamTypes eTeam, bool bBumpUnits)
 			}
 		}
 
-		for (iI = 0; iI < MAX_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -1572,13 +1576,13 @@ bool CvTeam::canContact(TeamTypes eTeam) const
 {
 	int iI, iJ;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
 			if (GET_PLAYER((PlayerTypes)iI).getTeam() == getID())
 			{
-				for (iJ = 0; iJ < MAX_PLAYERS; iJ++)
+				for (iJ = nextPlayerSlotInUse(-1, MAX_PLAYERS); iJ < MAX_PLAYERS; iJ = nextPlayerSlotInUse(iJ, MAX_PLAYERS))
 				{
 					if (GET_PLAYER((PlayerTypes)iJ).isAlive())
 					{
@@ -1692,7 +1696,7 @@ int CvTeam::getAssets() const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -1714,7 +1718,7 @@ int CvTeam::getPower(bool bIncludeVassals) const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iI);
 		if (kLoopPlayer.isAlive())
@@ -1737,7 +1741,7 @@ int CvTeam::getDefensivePower() const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+	for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 	{
 		CvTeam& kLoopTeam = GET_TEAM((TeamTypes)iI);
 		if (kLoopTeam.isAlive() && !kLoopTeam.isAVassal())
@@ -1757,7 +1761,7 @@ int CvTeam::getEnemyPower() const
 {
 	int iCount = 0;
 
-	for (int iI = 0; iI < MAX_CIV_TEAMS; iI++)
+	for (int iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 	{
 		CvTeam& kLoopTeam = GET_TEAM((TeamTypes)iI);
 		if (kLoopTeam.isAlive())
@@ -1780,7 +1784,7 @@ int CvTeam::getNumNukeUnits() const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iI);
 		if (kLoopPlayer.isAlive())
@@ -1845,7 +1849,7 @@ int CvTeam::getAtWarCount(bool bIgnoreMinors) const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+	for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 	{
 		if (GET_TEAM((TeamTypes)iI).isAlive())
 		{
@@ -1872,7 +1876,7 @@ int CvTeam::getWarPlanCount(WarPlanTypes eWarPlan, bool bIgnoreMinors) const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+	for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 	{
 		if (GET_TEAM((TeamTypes)iI).isAlive())
 		{
@@ -1898,7 +1902,7 @@ int CvTeam::getAnyWarPlanCount(bool bIgnoreMinors) const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+	for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 	{
 		if (GET_TEAM((TeamTypes)iI).isAlive())
 		{
@@ -1926,7 +1930,7 @@ int CvTeam::getChosenWarCount(bool bIgnoreMinors) const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+	for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 	{
 		if (GET_TEAM((TeamTypes)iI).isAlive())
 		{
@@ -1952,7 +1956,7 @@ int CvTeam::getHasMetCivCount(bool bIgnoreMinors) const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+	for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 	{
 		if (GET_TEAM((TeamTypes)iI).isAlive())
 		{
@@ -1978,7 +1982,7 @@ bool CvTeam::hasMetHuman() const
 {
 	int iI;
 
-	for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+	for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 	{
 		if (GET_TEAM((TeamTypes)iI).isAlive())
 		{
@@ -2007,7 +2011,7 @@ int CvTeam::getDefensivePactCount(TeamTypes eTeam) const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+	for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 	{
 		if (GET_TEAM((TeamTypes)iI).isAlive())
 		{
@@ -2031,7 +2035,7 @@ int CvTeam::getVassalCount(TeamTypes eTeam) const
 {
 	int iCount = 0;
 
-	for (int iI = 0; iI < MAX_CIV_TEAMS; iI++)
+	for (int iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 	{
 		CvTeam& kLoopTeam = GET_TEAM((TeamTypes)iI);
 		if (kLoopTeam.isAlive())
@@ -2056,7 +2060,7 @@ bool CvTeam::isAVassal() const
 {
 	int iI;
 
-	for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+	for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 	{
 		if (GET_TEAM((TeamTypes)iI).isAlive())
 		{
@@ -2116,7 +2120,7 @@ int CvTeam::getUnitClassMaking(UnitClassTypes eUnitClass) const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -2144,7 +2148,7 @@ int CvTeam::getBuildingClassMaking(BuildingClassTypes eBuildingClass) const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -2172,7 +2176,7 @@ int CvTeam::getHasReligionCount(ReligionTypes eReligion) const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -2191,7 +2195,7 @@ int CvTeam::getHasCorporationCount(CorporationTypes eCorporation) const
 {
 	int iCount = 0;
 
-	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -2213,7 +2217,7 @@ int CvTeam::countTotalCulture()
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -2237,7 +2241,7 @@ int CvTeam::countNumUnitsByArea(CvArea* pArea) const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -2261,7 +2265,7 @@ int CvTeam::countNumCitiesByArea(CvArea* pArea) const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -2283,7 +2287,7 @@ int CvTeam::countTotalPopulationByArea(CvArea* pArea) const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -2305,7 +2309,7 @@ int CvTeam::countPowerByArea(CvArea* pArea) const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -2327,7 +2331,7 @@ int CvTeam::countEnemyPowerByArea(CvArea* pArea) const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -2354,7 +2358,7 @@ int CvTeam::countNumAIUnitsByArea(CvArea* pArea, UnitAITypes eUnitAI) const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -2518,7 +2522,8 @@ bool CvTeam::isHuman() const
 
 	int iI;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	// a human player's slot is in use: see nextPlayerSlotInUse()
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).getTeam() == getID())
 		{
@@ -2618,7 +2623,7 @@ PlayerTypes CvTeam::getLeaderID() const
 {
 	int iI;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -2645,7 +2650,7 @@ PlayerTypes CvTeam::getSecretaryID() const
 {
 	int iI;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -2672,7 +2677,7 @@ HandicapTypes CvTeam::getHandicapType() const
 	iGameHandicap = 0;
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -2704,7 +2709,7 @@ CvWString CvTeam::getName() const
 
 	bFirst = true;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive() && GET_PLAYER((PlayerTypes)iI).getTeam() == getID())
 		{
@@ -2746,6 +2751,7 @@ int CvTeam::isAlive() const
 void CvTeam::changeAliveCount(int iChange)
 {
 	m_iAliveCount += iChange;
+	updateSlotsInUse();	// see CvGameCoreUtils.h
 	invalidateAttitudeCache();	// see CvPlayerAI::AI_getAttitudeVal()
 	FAssert(getAliveCount() >= 0);
 
@@ -2782,6 +2788,7 @@ int CvTeam::isEverAlive() const
 void CvTeam::changeEverAliveCount(int iChange)
 {
 	m_iEverAliveCount += iChange;
+	updateSlotsInUse();	// see CvGameCoreUtils.h
 	FAssert(getEverAliveCount() >= 0);
 }
 
@@ -3425,7 +3432,7 @@ void CvTeam::makeHasMet(TeamTypes eIndex, bool bNewDiplo)
 
 		if (GET_TEAM(eIndex).isHuman())
 		{
-			for (iI = 0; iI < MAX_PLAYERS; iI++)
+			for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 			{
 				if (GET_PLAYER((PlayerTypes)iI).isAlive())
 				{
@@ -3441,7 +3448,7 @@ void CvTeam::makeHasMet(TeamTypes eIndex, bool bNewDiplo)
 			}
 		}
 
-		for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+		for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 		{
 			if (GET_TEAM((TeamTypes)iI).isAlive())
 			{
@@ -3474,7 +3481,7 @@ void CvTeam::makeHasMet(TeamTypes eIndex, bool bNewDiplo)
 					{
 						if (!isAtWar(eIndex))
 						{
-							for (iI = 0; iI < MAX_PLAYERS; iI++)
+							for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 							{
 								if (GET_PLAYER((PlayerTypes)iI).isAlive())
 								{
@@ -3626,7 +3633,7 @@ void CvTeam::setOpenBorders(TeamTypes eIndex, bool bNewValue)
 
 		if (bOldFreeTrade != isFreeTrade(eIndex))
 		{
-			for (iI = 0; iI < MAX_PLAYERS; iI++)
+			for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 			{
 				if (GET_PLAYER((PlayerTypes)iI).isAlive())
 				{
@@ -3671,7 +3678,7 @@ void CvTeam::setDefensivePact(TeamTypes eIndex, bool bNewValue)
 			GC.getGameINLINE().addReplayMessage(REPLAY_MESSAGE_MAJOR_EVENT, getLeaderID(), szBuffer, -1, -1, (ColorTypes)GC.getInfoTypeForString("COLOR_HIGHLIGHT_TEXT"));
 
 
-			for (int iI = 0; iI < MAX_PLAYERS; iI++)
+			for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 			{
 				CvPlayer& kPlayer = GET_PLAYER((PlayerTypes)iI);
 				if (kPlayer.isAlive())
@@ -3744,7 +3751,7 @@ void CvTeam::setVassal(TeamTypes eIndex, bool bNewValue, bool bCapitulated)
 			}
 		}
 
-		for (int iPlayer = 0; iPlayer < MAX_PLAYERS; ++iPlayer)
+		for (int iPlayer = nextPlayerSlotInUse(-1, MAX_PLAYERS); iPlayer < MAX_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_PLAYERS))
 		{
 			CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iPlayer);
 
@@ -3765,7 +3772,7 @@ void CvTeam::setVassal(TeamTypes eIndex, bool bNewValue, bool bCapitulated)
 		m_abVassal[eIndex] = bNewValue;
 		invalidateAttitudeCache();	// see CvPlayerAI::AI_getAttitudeVal()
 
-		for (int iPlayer = 0; iPlayer < MAX_PLAYERS; ++iPlayer)
+		for (int iPlayer = nextPlayerSlotInUse(-1, MAX_PLAYERS); iPlayer < MAX_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_PLAYERS))
 		{
 			CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iPlayer);
 
@@ -3890,7 +3897,7 @@ void CvTeam::setVassal(TeamTypes eIndex, bool bNewValue, bool bCapitulated)
 				}
 			}
 
-			for (int iI = 0; iI < MAX_TEAMS; iI++)
+			for (int iI = nextTeamSlotInUse(-1, MAX_TEAMS); iI < MAX_TEAMS; iI = nextTeamSlotInUse(iI, MAX_TEAMS))
 			{
 				CvTeam& kLoopTeam = GET_TEAM((TeamTypes)iI);
 				if (kLoopTeam.isAlive())
@@ -3939,7 +3946,7 @@ void CvTeam::setVassal(TeamTypes eIndex, bool bNewValue, bool bCapitulated)
 				}
 				GC.getGameINLINE().addReplayMessage(REPLAY_MESSAGE_MAJOR_EVENT, getLeaderID(), szReplayMessage, -1, -1, (ColorTypes)GC.getInfoTypeForString("COLOR_HIGHLIGHT_TEXT"));
 
-				for (int iI = 0; iI < MAX_PLAYERS; iI++)
+				for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 				{
 					CvPlayer& kPlayer = GET_PLAYER((PlayerTypes)iI);
 					if (kPlayer.isAlive())
@@ -3972,7 +3979,7 @@ void CvTeam::setVassal(TeamTypes eIndex, bool bNewValue, bool bCapitulated)
 
 				GC.getGameINLINE().addReplayMessage(REPLAY_MESSAGE_MAJOR_EVENT, getLeaderID(), szReplayMessage, -1, -1, (ColorTypes)GC.getInfoTypeForString("COLOR_HIGHLIGHT_TEXT"));
 
-				for (int iI = 0; iI < MAX_PLAYERS; iI++)
+				for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 				{
 					CvPlayer& kPlayer = GET_PLAYER((PlayerTypes)iI);
 					if (kPlayer.isAlive())
@@ -4283,7 +4290,7 @@ void CvTeam::changeProjectCount(ProjectTypes eIndex, int iChange)
 				GC.getGameINLINE().makeNukesValid(true);
 			}	
 
-			for (iI = 0; iI < MAX_PLAYERS; iI++)
+			for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 			{
 				if (GET_PLAYER((PlayerTypes)iI).isAlive())
 				{
@@ -4317,7 +4324,7 @@ void CvTeam::changeProjectCount(ProjectTypes eIndex, int iChange)
 				szBuffer = gDLL->getText("TXT_KEY_MISC_COMPLETES_PROJECT", getName().GetCString(), kProject.getTextKeyWide());
 				GC.getGameINLINE().addReplayMessage(REPLAY_MESSAGE_MAJOR_EVENT, getLeaderID(), szBuffer, -1, -1, (ColorTypes)GC.getInfoTypeForString("COLOR_HIGHLIGHT_TEXT"));
 
-				for (iI = 0; iI < MAX_PLAYERS; iI++)
+				for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 				{
 					if (GET_PLAYER((PlayerTypes)iI).isAlive())
 					{
@@ -4447,7 +4454,7 @@ void CvTeam::changeObsoleteBuildingCount(BuildingTypes eIndex, int iChange)
 
 		if (bOldObsoleteBuilding != isObsoleteBuilding(eIndex))
 		{
-			for (iI = 0; iI < MAX_PLAYERS; iI++)
+			for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 			{
 				if (GET_PLAYER((PlayerTypes)iI).isAlive())
 				{
@@ -4574,7 +4581,7 @@ void CvTeam::changeTerrainTradeCount(TerrainTypes eIndex, int iChange)
 		m_paiTerrainTradeCount[eIndex] = (m_paiTerrainTradeCount[eIndex] + iChange);
 		FAssert(getTerrainTradeCount(eIndex) >= 0);
 
-		for (iI = 0; iI < MAX_PLAYERS; iI++)
+		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -4607,7 +4614,7 @@ void CvTeam::changeRiverTradeCount(int iChange)
 		m_iRiverTradeCount += iChange;
 		FAssert(getRiverTradeCount() >= 0);
 
-		for (int iI = 0; iI < MAX_PLAYERS; iI++)
+		for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -4724,7 +4731,7 @@ void CvTeam::resetVictoryProgress()
 
 			CvWString szBuffer = gDLL->getText("TXT_KEY_VICTORY_RESET", getName().GetCString(), GC.getVictoryInfo((VictoryTypes)iI).getTextKeyWide());
 
-			for (int iJ = 0; iJ < MAX_PLAYERS; ++iJ)
+			for (int iJ = nextPlayerSlotInUse(-1, MAX_PLAYERS); iJ < MAX_PLAYERS; iJ = nextPlayerSlotInUse(iJ, MAX_PLAYERS))
 			{
 				CvPlayer& kPlayer = GET_PLAYER((PlayerTypes)iJ);
 				if (kPlayer.isAlive())
@@ -4751,7 +4758,7 @@ bool CvTeam::isParent(TeamTypes eTeam) const
 
 	if (GET_TEAM(eTeam).isVassal(getID()))
 	{
-		for (int i = 0; i < MAX_PLAYERS; ++i)
+		for (int i = nextPlayerSlotInUse(-1, MAX_PLAYERS); i < MAX_PLAYERS; i = nextPlayerSlotInUse(i, MAX_PLAYERS))
 		{
 			CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)i);
 			if (kLoopPlayer.isAlive() && kLoopPlayer.getTeam() == eTeam)
@@ -4787,7 +4794,7 @@ void CvTeam::announceTechToPlayers(TechTypes eIndex, bool bPartial)
 {
 	bool bSound = ((GC.getGameINLINE().isNetworkMultiPlayer() || gDLL->getInterfaceIFace()->noTechSplash()) && !bPartial);
 
-	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -4880,7 +4887,7 @@ void CvTeam::setHasTech(TechTypes eIndex, bool bNewValue, PlayerTypes ePlayer, b
 			m_pabHasTech[eIndex] = bNewValue;
 
 			// a technology brings builds, shows bonuses and changes yields: see CvCityAI::AI_isBestBuildKept()
-			for (int iPlayer = 0; iPlayer < MAX_PLAYERS; iPlayer++)
+			for (int iPlayer = nextPlayerSlotInUse(-1, MAX_PLAYERS); iPlayer < MAX_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_PLAYERS))
 			{
 				if (GET_PLAYER((PlayerTypes)iPlayer).isAlive() && (GET_PLAYER((PlayerTypes)iPlayer).getTeam() == getID()))
 				{
@@ -4962,7 +4969,7 @@ void CvTeam::setHasTech(TechTypes eIndex, bool bNewValue, PlayerTypes ePlayer, b
 								iBestValue = MAX_INT;
 								eBestPlayer = NO_PLAYER;
 
-								for (iJ = 0; iJ < MAX_PLAYERS; iJ++)
+								for (iJ = nextPlayerSlotInUse(-1, MAX_PLAYERS); iJ < MAX_PLAYERS; iJ = nextPlayerSlotInUse(iJ, MAX_PLAYERS))
 								{
 									if (GET_PLAYER((PlayerTypes)iJ).isAlive())
 									{
@@ -5034,7 +5041,7 @@ void CvTeam::setHasTech(TechTypes eIndex, bool bNewValue, PlayerTypes ePlayer, b
 									iBestValue = MAX_INT;
 									eBestPlayer = NO_PLAYER;
 
-									for (iJ = 0; iJ < MAX_PLAYERS; iJ++)
+									for (iJ = nextPlayerSlotInUse(-1, MAX_PLAYERS); iJ < MAX_PLAYERS; iJ = nextPlayerSlotInUse(iJ, MAX_PLAYERS))
 									{
 										if (GET_PLAYER((PlayerTypes)iJ).isAlive())
 										{
@@ -5119,7 +5126,7 @@ void CvTeam::setHasTech(TechTypes eIndex, bool bNewValue, PlayerTypes ePlayer, b
 							GET_PLAYER(ePlayer).chooseTech(GC.getTechInfo(eIndex).getFirstFreeTechs(), szBuffer.GetCString());
 						}
 
-						for (iI = 0; iI < MAX_PLAYERS; iI++)
+						for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 						{
 							if (GET_PLAYER((PlayerTypes)iI).isAlive())
 							{
@@ -5141,7 +5148,7 @@ void CvTeam::setHasTech(TechTypes eIndex, bool bNewValue, PlayerTypes ePlayer, b
 
 					if (bFirstBonus)
 					{
-						for (iI = 0; iI < MAX_PLAYERS; iI++)
+						for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 						{
 							if (GET_PLAYER((PlayerTypes)iI).isAlive())
 							{
@@ -5188,7 +5195,7 @@ void CvTeam::setHasTech(TechTypes eIndex, bool bNewValue, PlayerTypes ePlayer, b
 						}
 					}
 
-					for (iI = 0; iI < MAX_PLAYERS; iI++)
+					for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 					{
 						if (GET_PLAYER((PlayerTypes)iI).isAlive())
 						{
@@ -5240,7 +5247,7 @@ void CvTeam::setHasTech(TechTypes eIndex, bool bNewValue, PlayerTypes ePlayer, b
 				}
 			}
 
-			for (iI = 0; iI < MAX_TEAMS; iI++)
+			for (iI = nextTeamSlotInUse(-1, MAX_TEAMS); iI < MAX_TEAMS; iI = nextTeamSlotInUse(iI, MAX_TEAMS))
 			{
 				if (GET_TEAM((TeamTypes)iI).isAlive())
 				{
@@ -5366,7 +5373,7 @@ void CvTeam::updateTechShare(TechTypes eTech)
 	{
 		iCount = 0;
 
-		for (iI = 0; iI < MAX_CIV_TEAMS; iI++)
+		for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 		{
 			if (GET_TEAM((TeamTypes)iI).isAlive())
 			{
@@ -5473,7 +5480,7 @@ void CvTeam::testCircumnavigated()
 		{
 			changeExtraMoves(DOMAIN_SEA, GC.getDefineINT("CIRCUMNAVIGATE_FREE_MOVES"));
 
-			for (int iI = 0; iI < MAX_PLAYERS; iI++)
+			for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 			{
 				if (GET_PLAYER((PlayerTypes)iI).isAlive())
 				{
@@ -5873,7 +5880,7 @@ void CvTeam::verifySpyUnitsValidPlot()
 {
 	std::vector<CvUnit*> aUnits;
 
-	for (int iPlayer = 0; iPlayer < MAX_PLAYERS; ++iPlayer)
+	for (int iPlayer = nextPlayerSlotInUse(-1, MAX_PLAYERS); iPlayer < MAX_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_PLAYERS))
 	{
 		CvPlayer& kPlayer = GET_PLAYER((PlayerTypes)iPlayer);
 
@@ -6006,7 +6013,7 @@ void CvTeam::setTurnActive(bool bNewValue, bool bDoTurn)
 {
 	FAssert(GC.getGameINLINE().isSimultaneousTeamTurns());
 
-	for (int iPlayer = 0; iPlayer < MAX_PLAYERS; ++iPlayer)
+	for (int iPlayer = nextPlayerSlotInUse(-1, MAX_PLAYERS); iPlayer < MAX_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_PLAYERS))
 	{
 		CvPlayer& kPlayer = GET_PLAYER((PlayerTypes)iPlayer);
 		if (kPlayer.isAlive() && kPlayer.getTeam() == getID())
@@ -6048,6 +6055,7 @@ void CvTeam::read(FDataStreamBase* pStream)
 	invalidateAttitudeCache();	// see CvPlayerAI::AI_getAttitudeVal()
 	pStream->Read(&m_iAliveCount);
 	pStream->Read(&m_iEverAliveCount);
+	updateSlotsInUse();	// see CvGameCoreUtils.h
 	pStream->Read(&m_iNumCities);
 	pStream->Read(&m_iTotalPopulation);
 	pStream->Read(&m_iTotalLand);

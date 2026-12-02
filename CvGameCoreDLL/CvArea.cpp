@@ -297,7 +297,7 @@ int CvArea::countHasReligion(ReligionTypes eReligion, PlayerTypes eOwner) const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -324,7 +324,7 @@ int CvArea::countHasCorporation(CorporationTypes eCorporation, PlayerTypes eOwne
 {
 	int iCount = 0;
 
-	for (int iI = 0; iI < MAX_PLAYERS; ++iI)
+	for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{

@@ -9198,7 +9198,7 @@ int CvCityAI::AI_calculateWaterWorldPercent()
     int iWaterPercent = 0;
     int iTeamCityCount = 0;
 	int iOtherCityCount = 0;
-	for (iI = 0; iI < MAX_TEAMS; iI++)
+	for (iI = nextTeamSlotInUse(-1, MAX_TEAMS); iI < MAX_TEAMS; iI = nextTeamSlotInUse(iI, MAX_TEAMS))
 	{
 		if (GET_TEAM((TeamTypes)iI).isAlive())
 		{
@@ -9734,7 +9734,7 @@ void CvCityAI::AI_cachePlayerCloseness(int iMaxDistance)
 	int iTempValue;
 	int iBestValue;
 	
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive() && 
 			((GET_TEAM(getTeam()).isHasMet(GET_PLAYER((PlayerTypes)iI).getTeam()))))

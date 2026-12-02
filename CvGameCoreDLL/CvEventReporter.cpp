@@ -398,7 +398,7 @@ void CvEventReporter::victory(TeamTypes eWinner, VictoryTypes eVictory)
 	m_kStatistics.setVictory(eWinner, eVictory);
 
 	// Set all human player's final total time played
-	for (int i = 0; i < MAX_PLAYERS; ++i)
+	for (int i = nextPlayerSlotInUse(-1, MAX_PLAYERS); i < MAX_PLAYERS; i = nextPlayerSlotInUse(i, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)i).isEverAlive())
 		{

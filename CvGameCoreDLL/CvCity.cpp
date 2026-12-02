@@ -227,7 +227,7 @@ void CvCity::init(int iID, PlayerTypes eOwner, int iX, int iY, bool bBumpUnits, 
 	pPlot->setImprovementType(NO_IMPROVEMENT);
 	pPlot->updateCityRoute(false);
 
-	for (iI = 0; iI < MAX_TEAMS; iI++)
+	for (iI = nextTeamSlotInUse(-1, MAX_TEAMS); iI < MAX_TEAMS; iI = nextTeamSlotInUse(iI, MAX_TEAMS))
 	{
 		if (GET_TEAM((TeamTypes)iI).isAlive())
 		{
@@ -4139,7 +4139,7 @@ int CvCity::getCulturePercentAnger() const
 
 	iAngryCulture = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -4183,7 +4183,7 @@ int CvCity::getReligionPercentAnger() const
 
 	iCount = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -7587,7 +7587,7 @@ void CvCity::setCultureLevel(CultureLevelTypes eNewValue, bool bUpdatePlotGroups
 
 				if (getCultureLevel() == (GC.getNumCultureLevelInfos() - 1))
 				{
-					for (iI = 0; iI < MAX_PLAYERS; iI++)
+					for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 					{
 						if (GET_PLAYER((PlayerTypes)iI).isAlive())
 						{
@@ -8807,7 +8807,7 @@ int CvCity::countTotalCultureTimes100() const
 
 	iTotalCulture = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -8829,7 +8829,7 @@ PlayerTypes CvCity::findHighestCulture() const
 	iBestValue = 0;
 	eBestPlayer = NO_PLAYER;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -8869,7 +8869,7 @@ int CvCity::calculateTeamCulturePercent(TeamTypes eIndex) const
 
 	iTeamCulturePercent = 0;
 
-	for (iI = 0; iI < MAX_PLAYERS; iI++)
+	for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 	{
 		if (GET_PLAYER((PlayerTypes)iI).isAlive())
 		{
@@ -9080,7 +9080,7 @@ void CvCity::updateEspionageVisibility(bool bUpdatePlotGroups)
 		{
 			if (isRevealed((TeamTypes)iTeam, false))
 			{
-				for (int iPlayer = 0; iPlayer < MAX_CIV_PLAYERS; ++iPlayer)
+				for (int iPlayer = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iPlayer < MAX_CIV_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_CIV_PLAYERS))
 				{
 					CvPlayer& kPlayer = GET_PLAYER((PlayerTypes)iPlayer);
 					if (kPlayer.isAlive() && kPlayer.getTeam() == iTeam)
@@ -10214,7 +10214,7 @@ void CvCity::setNumRealBuildingTimed(BuildingTypes eIndex, int iNewValue, bool b
 
 					if (GC.getBuildingInfo(eIndex).getGlobalPopulationChange() != 0)
 					{
-						for (iI = 0; iI < MAX_PLAYERS; iI++)
+						for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 						{
 							if (GET_PLAYER((PlayerTypes)iI).isAlive())
 							{
@@ -10265,7 +10265,7 @@ void CvCity::setNumRealBuildingTimed(BuildingTypes eIndex, int iNewValue, bool b
 						szBuffer = gDLL->getText("TXT_KEY_MISC_COMPLETES_WONDER", GET_PLAYER(getOwnerINLINE()).getNameKey(), GC.getBuildingInfo(eIndex).getTextKeyWide());
 						GC.getGameINLINE().addReplayMessage(REPLAY_MESSAGE_MAJOR_EVENT, getOwnerINLINE(), szBuffer, getX_INLINE(), getY_INLINE(), (ColorTypes)GC.getInfoTypeForString("COLOR_BUILDING_TEXT"));
 
-						for (iI = 0; iI < MAX_PLAYERS; iI++)
+						for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 						{
 							if (GET_PLAYER((PlayerTypes)iI).isAlive())
 							{
@@ -10395,7 +10395,7 @@ void CvCity::setHasReligion(ReligionTypes eIndex, bool bNewValue, bool bAnnounce
 			{
 				if (GC.getGameINLINE().getHolyCity(eIndex) != this)
 				{
-					for (int iI = 0; iI < MAX_PLAYERS; iI++)
+					for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 					{
 						if (GET_PLAYER((PlayerTypes)iI).isAlive())
 						{
@@ -10577,7 +10577,7 @@ void CvCity::setHasCorporation(CorporationTypes eIndex, bool bNewValue, bool bAn
 
 		if (bAnnounce)
 		{
-			for (int iI = 0; iI < MAX_PLAYERS; iI++)
+			for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 			{
 				if (GET_PLAYER((PlayerTypes)iI).isAlive())
 				{
@@ -11802,7 +11802,7 @@ void CvCity::doReligion()
 				{
 					iRandThreshold = 0;
 
-					for (iJ = 0; iJ < MAX_PLAYERS; iJ++)
+					for (iJ = nextPlayerSlotInUse(-1, MAX_PLAYERS); iJ < MAX_PLAYERS; iJ = nextPlayerSlotInUse(iJ, MAX_PLAYERS))
 					{
 						if (GET_PLAYER((PlayerTypes)iJ).isAlive())
 						{
@@ -13575,7 +13575,7 @@ void CvCity::liberate(bool bConquest)
 		}
 
 		CvWString szBuffer = gDLL->getText("TXT_KEY_MISC_CITY_LIBERATED", getNameKey(), GET_PLAYER(eOwner).getNameKey(), GET_PLAYER(ePlayer).getCivilizationAdjectiveKey());
-		for (int iI = 0; iI < MAX_PLAYERS; ++iI)
+		for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
 			{
@@ -13625,7 +13625,7 @@ PlayerTypes CvCity::getLiberationPlayer(bool bConquest) const
 		return NO_PLAYER;
 	}
 
-	for (int iPlayer = 0; iPlayer < MAX_CIV_PLAYERS; ++iPlayer)
+	for (int iPlayer = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iPlayer < MAX_CIV_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_CIV_PLAYERS))
 	{
 		CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iPlayer);
 		if (kLoopPlayer.isAlive() && kLoopPlayer.getParent() == getOwnerINLINE())
@@ -13660,7 +13660,7 @@ PlayerTypes CvCity::getLiberationPlayer(bool bConquest) const
 
 	int iTotalCultureTimes100 = countTotalCultureTimes100();
 
-	for (int iPlayer = 0; iPlayer < MAX_CIV_PLAYERS; ++iPlayer)
+	for (int iPlayer = nextPlayerSlotInUse(-1, MAX_CIV_PLAYERS); iPlayer < MAX_CIV_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_CIV_PLAYERS))
 	{
 		CvPlayer& kLoopPlayer = GET_PLAYER((PlayerTypes)iPlayer);
 

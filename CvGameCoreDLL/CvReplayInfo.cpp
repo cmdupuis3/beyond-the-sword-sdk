@@ -113,7 +113,7 @@ void CvReplayInfo::createInfo(PlayerTypes ePlayer)
 	std::map<PlayerTypes, int> mapPlayers;
 	m_listPlayerScoreHistory.clear();
 	int iPlayerIndex = 0;
-	for (int iPlayer = 0; iPlayer < MAX_PLAYERS; iPlayer++)
+	for (int iPlayer = nextPlayerSlotInUse(-1, MAX_PLAYERS); iPlayer < MAX_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_PLAYERS))
 	{
 		CvPlayer& player = GET_PLAYER((PlayerTypes)iPlayer);
 		if (player.isEverAlive())
