@@ -28,9 +28,10 @@ three:
   change the answer itself, the change stands aside and the stock code runs: the kept
   city-site scores when any of the three found-value callbacks is on, the build lists
   when `canBuild` is.
-- A result that in stock depended on something outside the game. There is one: collateral
-  damage ties, which stock settled by where units were in memory. Any result stock could
-  have given counts as stock's.
+- A result that in stock depended on something outside the game, such as where things
+  were in memory or what was left on the stack. Any result stock could have given counts
+  as stock's, and one fixed rule gives it. [Divergences](divergences.md) lists them, with
+  the places where the stock source built by another compiler gives another game.
 
 One tier 1 change runs by the clock. While a human takes their turn,
 `CvGame::updateAhead()` brings one AI player's kept city-site scores up to date every

@@ -80,7 +80,10 @@ target_compile_options(CvGameCoreDLL PRIVATE
   -fms-extensions -fms-compatibility-version=13.10
   -fno-sized-deallocation -fno-threadsafe-statics -fcheck-new
   -Xclang -fno-wchar -fno-stack-protector
-  -fno-strict-aliasing -ffp-contract=off -Wall -Wextra)
+  -fno-strict-aliasing -ffp-contract=off -Wall -Wextra
+  # A local read before it is written held whatever the stock DLL's stack held, which no
+  # build can reproduce; zero it so every build reads the same (docs/divergences.md).
+  -ftrivial-auto-var-init=zero)
 target_link_options(CvGameCoreDLL PRIVATE /subsystem:windows /largeaddressaware /opt:ref /opt:icf)
 # Link-time optimisation of the SDK units. Without it no call into another source file is
 # ever inlined, and nearly every accessor in this code is a one-line function in a .cpp

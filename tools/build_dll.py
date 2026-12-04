@@ -202,7 +202,8 @@ def main():
                 required_flags = {'-std=c++23', '-O2', '-D_DLL', '-D_MT',
                                   '--target=i686-pc-windows-msvc', '-fms-compatibility-version=13.10',
                                   '-fno-sized-deallocation', '-fno-threadsafe-statics', '-fcheck-new',
-                                  '-fno-wchar', '-fno-strict-aliasing', '-ffp-contract=off', '-Wall', '-Wextra'}
+                                  '-fno-wchar', '-fno-strict-aliasing', '-ffp-contract=off', '-Wall', '-Wextra',
+                                  '-ftrivial-auto-var-init=zero'}
                 if not required_flags.issubset(flags) or any(flag in flags for flag in ['-O3', '-ffast-math']):
                     raise RuntimeError('an SDK unit does not use the required target/language/helper configuration')
                 tier_flags = {flag[2:] for flag in flags if flag in ('-DREPRODUCE_BTS', '-DNON_DETERMINISM_OK')}
