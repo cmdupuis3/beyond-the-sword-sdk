@@ -4716,7 +4716,10 @@ void CvPlayer::receiveGoody(CvPlot* pPlot, GoodyTypes eGoody, CvUnit* pUnit)
 
 	szBuffer = GC.getGoodyInfo(eGoody).getDescription();
 
-	iGold = GC.getGoodyInfo(eGoody).getGold() + GC.getGameINLINE().getSorenRandNum(GC.getGoodyInfo(eGoody).getGoldRand1(), "Goody Gold 1") + GC.getGameINLINE().getSorenRandNum(GC.getGoodyInfo(eGoody).getGoldRand2(), "Goody Gold 2");
+	// The stock compiler made the second draw first (see the air bomb in CvUnit::airBomb()).
+	const int iGoldRoll2 = GC.getGameINLINE().getSorenRandNum(GC.getGoodyInfo(eGoody).getGoldRand2(), "Goody Gold 2");
+	const int iGoldRoll1 = GC.getGameINLINE().getSorenRandNum(GC.getGoodyInfo(eGoody).getGoldRand1(), "Goody Gold 1");
+	iGold = GC.getGoodyInfo(eGoody).getGold() + iGoldRoll1 + iGoldRoll2;
 	iGold  = (iGold * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getGrowthPercent()) / 100;
 
 	if (iGold != 0)
@@ -17371,7 +17374,7 @@ EventTriggeredData* CvPlayer::initTriggeredData(EventTriggerTypes eEventTrigger,
 
 	if (!CvString(kTrigger.getPythonCanDo()).empty())
 	{
-		long lResult;
+		long lResult = 0; // unwritten if the Python returns None, which no stock check does
 
 		CyArgsList argsList;
 		argsList.add(gDLL->getPythonIFace()->makePythonObject(pTriggerData));
@@ -17767,7 +17770,7 @@ bool CvPlayer::canDoEvent(EventTypes eEvent, const EventTriggeredData& kTriggere
 
 	if (!CvString(kEvent.getPythonCanDo()).empty())
 	{
-		long lResult;
+		long lResult = 0; // unwritten if the Python returns None, which no stock check does
 
 		CyArgsList argsList;
 		argsList.add(eEvent);
@@ -18802,7 +18805,7 @@ bool CvPlayer::checkExpireEvent(EventTypes eEvent, const EventTriggeredData& kTr
 
 	if (!CvString(kEvent.getPythonExpireCheck()).empty())
 	{
-		long lResult;
+		long lResult = 0; // unwritten if the Python returns None, which no stock check does
 
 		CyArgsList argsList;
 		argsList.add(eEvent);

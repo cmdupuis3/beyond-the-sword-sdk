@@ -12753,7 +12753,12 @@ int CvCity::getTriggerValue(EventTriggerTypes eTrigger) const
 
 	if (!CvString(kTrigger.getPythonCanDoCity()).empty())
 	{
-		long lResult;
+		// The game leaves lResult unwritten when the Python returns None. Stock's
+		// canTriggerImmigrantCity does for a city that passes every check (it has no final
+		// return true), so the stock DLL read whatever was on its stack and the event could
+		// fire or not by chance. A None counts as yes here, as the author meant: see
+		// docs/divergences.md.
+		long lResult = 1;
 
 		CyArgsList argsList;
 		argsList.add(eTrigger);

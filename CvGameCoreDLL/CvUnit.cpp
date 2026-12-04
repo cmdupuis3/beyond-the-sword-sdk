@@ -4266,8 +4266,11 @@ bool CvUnit::airBomb(int iX, int iY)
 	{
 		if (pPlot->getImprovementType() != NO_IMPROVEMENT)
 		{
-			if (GC.getGameINLINE().getSorenRandNum(airBombCurrRate(), "Air Bomb - Offense") >=
-					GC.getGameINLINE().getSorenRandNum(GC.getImprovementInfo(pPlot->getImprovementType()).getAirBombDefense(), "Air Bomb - Defense"))
+			// The stock compiler made the right-hand draw first; C++ leaves the order open and
+			// Clang goes left to right, which changed the game. Drawn here in the stock order.
+			const int iDefenseRoll = GC.getGameINLINE().getSorenRandNum(GC.getImprovementInfo(pPlot->getImprovementType()).getAirBombDefense(), "Air Bomb - Defense");
+			const int iOffenseRoll = GC.getGameINLINE().getSorenRandNum(airBombCurrRate(), "Air Bomb - Offense");
+			if (iOffenseRoll >= iDefenseRoll)
 			{
 				szBuffer = gDLL->getText("TXT_KEY_MISC_YOU_UNIT_DESTROYED_IMP", getNameKey(), GC.getImprovementInfo(pPlot->getImprovementType()).getTextKeyWide());
 				gDLL->getInterfaceIFace()->addMessage(getOwnerINLINE(), true, GC.getEVENT_MESSAGE_TIME(), szBuffer, "AS2D_PILLAGE", MESSAGE_TYPE_INFO, getButton(), (ColorTypes)GC.getInfoTypeForString("COLOR_GREEN"), pPlot->getX_INLINE(), pPlot->getY_INLINE());
@@ -12617,7 +12620,7 @@ int CvUnit::getTriggerValue(EventTriggerTypes eTrigger, const CvPlot* pPlot, boo
 
 	if (!CvString(kTrigger.getPythonCanDoUnit()).empty())
 	{
-		long lResult;
+		long lResult = 0; // unwritten if the Python returns None, which no stock check does
 
 		CyArgsList argsList;
 		argsList.add(eTrigger);
