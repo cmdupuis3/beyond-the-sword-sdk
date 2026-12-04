@@ -298,38 +298,112 @@ bool CvPlotGroup::hasBonus(BonusTypes eBonus)
 }
 
 
+//
+// The cities that share in the group's resources: the owner's cities on a plot of the group.
+// Stock found them by going through every plot of the group, which late in a game is a
+// trade network of thousands of plots (roads, rivers, coast and ocean) for a dozen or two
+// cities. They are now found from the owner's list of cities. A plot is in a group's list of
+// plots exactly when its plot group is that group at every point where this is asked (a plot
+// is added to the list before its group is set, and its group is cleared before it leaves
+// the list, and the bonus counts change between the two), and a city is on its plot from just
+// after it joins its owner's list until just before it leaves it, which is checked. The
+// cities come in another order; a city's part (CvCity::changeNumBonuses()) only adds to the
+// city's and its owner's counts, so the order does not change what they come to.
+//
+// PLOT_GROUP_BONUS_WALK: a global define that goes through the group's plots, as stock did.
+// PLOT_GROUP_BONUS_VERIFY: a global define for profile builds; set, the plots are gone
+// through as well and the calls that would reach other cities are counted.
+//
+static bool plotGroupBonusWalk()
+{
+	static int iWalk = -1;
+	if (iWalk == -1)
+	{
+		iWalk = ((GC.getDefineINT("PLOT_GROUP_BONUS_WALK") != 0) ? 1 : 0);
+	}
+	return (iWalk != 0);
+}
+
 void CvPlotGroup::changeNumBonuses(BonusTypes eBonus, int iChange)
 {
 	CLLNode<XYCoords>* pPlotNode;
 	CvCity* pCity;
-	int iOldNumBonuses;
 
 	FAssertMsg(eBonus >= 0, "eBonus is expected to be non-negative (invalid Index)");
 	FAssertMsg(eBonus < GC.getNumBonusInfos(), "eBonus is expected to be within maximum bounds (invalid Index)");
 
 	if (iChange != 0)
 	{
-		iOldNumBonuses = getNumBonuses(eBonus);
-
 		m_paiNumBonuses[eBonus] = (m_paiNumBonuses[eBonus] + iChange);
 
 		//FAssertMsg(m_paiNumBonuses[eBonus] >= 0, "m_paiNumBonuses[eBonus] is expected to be non-negative (invalid Index)"); XXX
 
-		pPlotNode = headPlotsNode();
-
-		while (pPlotNode != NULL)
+		if (plotGroupBonusWalk())
 		{
-			pCity = GC.getMapINLINE().plotSorenINLINE(pPlotNode->m_data.iX, pPlotNode->m_data.iY)->getPlotCity();
+			pPlotNode = headPlotsNode();
 
-			if (pCity != NULL)
+			while (pPlotNode != NULL)
 			{
-				if (pCity->getOwnerINLINE() == getOwnerINLINE())
+				pCity = GC.getMapINLINE().plotSorenINLINE(pPlotNode->m_data.iX, pPlotNode->m_data.iY)->getPlotCity();
+
+				if (pCity != NULL)
 				{
-					pCity->changeNumBonuses(eBonus, iChange);
+					if (pCity->getOwnerINLINE() == getOwnerINLINE())
+					{
+						pCity->changeNumBonuses(eBonus, iChange);
+					}
+				}
+
+				pPlotNode = nextPlotsNode(pPlotNode);
+			}
+			return;
+		}
+
+		CvPlayer& kOwner = GET_PLAYER(getOwnerINLINE());
+		int iLoop;
+
+#ifdef BRIDGED_PROFILE
+		static int iVerify = -1;
+		if (iVerify == -1)
+		{
+			iVerify = ((GC.getDefineINT("PLOT_GROUP_BONUS_VERIFY") != 0) ? 1 : 0);
+		}
+		if (iVerify != 0)
+		{
+			static BridgedProfileSample aVerify[2] = { { "plot group bonus verify: same cities" }, { "plot group bonus verify: CITIES DIFFER" } };
+			std::vector<CvCity*> apWalked;
+			std::vector<CvCity*> apListed;
+
+			for (pPlotNode = headPlotsNode(); pPlotNode != NULL; pPlotNode = nextPlotsNode(pPlotNode))
+			{
+				pCity = GC.getMapINLINE().plotSorenINLINE(pPlotNode->m_data.iX, pPlotNode->m_data.iY)->getPlotCity();
+
+				if ((pCity != NULL) && (pCity->getOwnerINLINE() == getOwnerINLINE()))
+				{
+					apWalked.push_back(pCity);
 				}
 			}
+			for (pCity = kOwner.firstCity(&iLoop); pCity != NULL; pCity = kOwner.nextCity(&iLoop))
+			{
+				if ((pCity->plot()->getPlotCity() == pCity) && (pCity->plot()->getPlotGroup(getOwnerINLINE()) == this))
+				{
+					apListed.push_back(pCity);
+				}
+			}
+			std::sort(apWalked.begin(), apWalked.end());
+			std::sort(apListed.begin(), apListed.end());
+			bridgedProfileAdd(&aVerify[(apWalked == apListed) ? 0 : 1], 0);
+		}
+#endif
 
-			pPlotNode = nextPlotsNode(pPlotNode);
+		for (pCity = kOwner.firstCity(&iLoop); pCity != NULL; pCity = kOwner.nextCity(&iLoop))
+		{
+			CvPlot* pCityPlot = pCity->plot();
+
+			if ((pCityPlot->getPlotCity() == pCity) && (pCityPlot->getPlotGroup(getOwnerINLINE()) == this))
+			{
+				pCity->changeNumBonuses(eBonus, iChange);
+			}
 		}
 	}
 }
