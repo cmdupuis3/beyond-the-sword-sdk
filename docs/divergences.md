@@ -14,7 +14,7 @@ build gives the same one.
 | --- | --- | --- | --- | --- |
 | Two random draws in one expression: `CvUnit::airBomb()`, `CvPlayer::receiveGoody()`, `CvPlayerAI::AI_doMilitary()`, `CvPlot::nukeExplosion()` (twice) | order of evaluation, unspecified in C++ | drew the right-hand operand first at all five, as its machine code shows | reproduced: the right-hand draw is made first | air bomb, seeded standard game turn 336 |
 | Two random draws as the arguments of one call: `CvMap::syncRandPlot()` | order of evaluation, unspecified in C++ | evaluated the arguments right to left | none needed: Clang evaluates them in the same order for this target | never differed |
-| `CvCity::getTriggerValue()` reads `lResult` that the game leaves unwritten when the Python returns None, as stock's `canTriggerImmigrantCity` does for a city that passes every check | read of an uninitialised variable, undefined in C++ | read what was on its stack: not 0 (the city qualifies) at some times, 0 (it is turned down) at others | accepted: None counts as yes, as the Python's author meant, so the Immigrants event can fire | seeded standard game turn 330, where stock turned the cities down and tier 1 lets them qualify; stock let one through at about turn 249 |
+| `CvCity::getTriggerValue()` reads `lResult` that the game leaves unwritten when the Python returns None, as stock's `canTriggerImmigrantCity` does for a city that passes every check | read of an uninitialised variable, undefined in C++ | read what was on its stack: not 0 (the city qualifies) at some times, 0 (it is turned down) at others | accepted: None counts as yes, as the Python's author meant, so the Immigrants event can fire | seeded standard game turn 330 and huge game turn 293, where stock turned the city down and tier 1 lets it qualify; stock let one through at about turn 249 of the standard game |
 | Any other local variable read before it is written | read of an uninitialised variable, undefined in C++ | read what was on its stack | accepted: built with `-ftrivial-auto-var-init=zero`, so such a read gives 0 | none known: the seeded standard game is the same to turn 340 with and without it |
 | [Collateral damage ties](optimizations/collateral-ties.md) | order of a `std::map` keyed by address | the unit lower in memory was hit first | accepted: the unit first on the plot is hit first | no tie in the seeded games |
 
@@ -22,9 +22,9 @@ build gives the same one.
 
 In the seeded games played to turn 500, the `--tier 1` DLL gives the stock DLL's two state
 hashes on every turn up to turn 329 of the standard game and 292 of the huge one, so the
-150- and 250-turn checks in [tiers](tiers.md) still hold. The standard game then parts
-because of the Immigrants rule above. Why the huge game parts at turn 293 has not been
-traced.
+150- and 250-turn checks in [tiers](tiers.md) still hold. Both games then part because of
+the Immigrants rule above: a city passes the Python check, stock reads 0 and turns it down,
+and tier 1 lets it qualify and the event fires.
 
 ## How they were found
 
