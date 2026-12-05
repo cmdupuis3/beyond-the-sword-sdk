@@ -3559,6 +3559,8 @@ void CvTeam::setAtWar(TeamTypes eIndex, bool bNewValue)
 	FAssertMsg(eIndex >= 0, "eIndex is expected to be non-negative (invalid Index)");
 	FAssertMsg(eIndex < MAX_TEAMS, "eIndex is expected to be within maximum bounds (invalid Index)");
 	m_abAtWar[eIndex] = bNewValue;
+	CvPlotGroup::connectionsChangedForTeam(getID());	// see CvPlotGroup::isKnownConnected()
+	CvPlotGroup::connectionsChangedForTeam(eIndex);
 	m_iAtWarEpoch++;	// see getEnemyTeams()
 	invalidateAttitudeCache();	// see CvPlayerAI::AI_getAttitudeVal()
 
@@ -3618,6 +3620,8 @@ void CvTeam::setOpenBorders(TeamTypes eIndex, bool bNewValue)
 
 	if (isOpenBorders(eIndex) != bNewValue)
 	{
+		CvPlotGroup::connectionsChangedForTeam(getID());	// see CvPlotGroup::isKnownConnected()
+		CvPlotGroup::connectionsChangedForTeam(eIndex);
 		bOldFreeTrade = isFreeTrade(eIndex);
 
 		m_abOpenBorders[eIndex] = bNewValue;
@@ -3743,6 +3747,8 @@ void CvTeam::setVassal(TeamTypes eIndex, bool bNewValue, bool bCapitulated)
 
 	if (isVassal(eIndex) != bNewValue)
 	{
+		CvPlotGroup::connectionsChangedForTeam(getID());	// see CvPlotGroup::isKnownConnected()
+		CvPlotGroup::connectionsChangedForTeam(eIndex);
 		for (int i = 0; i < MAX_PLAYERS; i++)
 		{
 			if (GET_PLAYER((PlayerTypes)i).getTeam() == getID())
@@ -4578,6 +4584,7 @@ void CvTeam::changeTerrainTradeCount(TerrainTypes eIndex, int iChange)
 
 	if (iChange != 0)
 	{
+		CvPlotGroup::connectionsChangedForTeam(getID());	// see CvPlotGroup::isKnownConnected()
 		m_paiTerrainTradeCount[eIndex] = (m_paiTerrainTradeCount[eIndex] + iChange);
 		FAssert(getTerrainTradeCount(eIndex) >= 0);
 
@@ -4611,6 +4618,7 @@ void CvTeam::changeRiverTradeCount(int iChange)
 {
 	if (iChange != 0)
 	{
+		CvPlotGroup::connectionsChangedForTeam(getID());	// see CvPlotGroup::isKnownConnected()
 		m_iRiverTradeCount += iChange;
 		FAssert(getRiverTradeCount() >= 0);
 

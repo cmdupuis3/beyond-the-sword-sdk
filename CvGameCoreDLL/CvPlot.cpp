@@ -4216,6 +4216,7 @@ void CvPlot::setNOfRiver(bool bNewValue, CardinalDirectionTypes eRiverDir)
 	{
 		if (isNOfRiver() != bNewValue)
 		{
+			CvPlotGroup::connectionsChangedAround(this);	// see CvPlotGroup::isKnownConnected()
 			updatePlotGroupBonus(false);
 			m_bNOfRiver = bNewValue;
 			updatePlotGroupBonus(true);
@@ -4263,6 +4264,7 @@ void CvPlot::setWOfRiver(bool bNewValue, CardinalDirectionTypes eRiverDir)
 	{
 		if (isWOfRiver() != bNewValue)
 		{
+			CvPlotGroup::connectionsChangedAround(this);	// see CvPlotGroup::isKnownConnected()
 			updatePlotGroupBonus(false);
 			m_bWOfRiver = bNewValue;
 			updatePlotGroupBonus(true);
@@ -4616,6 +4618,8 @@ void CvPlot::setOwner(PlayerTypes eNewValue, bool bCheckUnits, bool bUpdatePlotG
 
 	if (getOwnerINLINE() != eNewValue)
 	{
+		CvPlotGroup::connectionsChanged(this);	// see CvPlotGroup::isKnownConnected()
+
 		GC.getGameINLINE().addReplayMessage(REPLAY_MESSAGE_PLOT_OWNER_CHANGE, eNewValue, (char*)NULL, getX_INLINE(), getY_INLINE());
 
 		pOldCity = getPlotCity();
@@ -4890,6 +4894,7 @@ void CvPlot::setPlotType(PlotTypes eNewValue, bool bRecalculate, bool bRebuildGr
 
 	if (getPlotType() != eNewValue)
 	{
+		CvPlotGroup::connectionsChanged(this);	// see CvPlotGroup::isKnownConnected()
 		cityBuildsChanged();	// see CvCityAI::AI_isBestBuildKept()
 
 		if ((getPlotType() == PLOT_OCEAN) || (eNewValue == PLOT_OCEAN))
@@ -5137,6 +5142,7 @@ void CvPlot::setTerrainType(TerrainTypes eNewValue, bool bRecalculate, bool bReb
 
 	if (getTerrainType() != eNewValue)
 	{
+		CvPlotGroup::connectionsChanged(this);	// see CvPlotGroup::isKnownConnected()
 		if ((getTerrainType() != NO_TERRAIN) &&
 			  (eNewValue != NO_TERRAIN) &&
 			  ((GC.getTerrainInfo(getTerrainType()).getSeeFromLevel() != GC.getTerrainInfo(eNewValue).getSeeFromLevel()) ||
@@ -5214,6 +5220,10 @@ void CvPlot::setFeatureType(FeatureTypes eNewValue, int iVariety)
 
 	if ((eOldFeature != eNewValue) || (m_iFeatureVariety != iVariety))
 	{
+		if (eOldFeature != eNewValue)
+		{
+			CvPlotGroup::connectionsChanged(this);	// see CvPlotGroup::isKnownConnected()
+		}
 		if ((eOldFeature == NO_FEATURE) ||
 			  (eNewValue == NO_FEATURE) ||
 			  (GC.getFeatureInfo(eOldFeature).getSeeThroughChange() != GC.getFeatureInfo(eNewValue).getSeeThroughChange()))
@@ -5421,6 +5431,7 @@ void CvPlot::setImprovementType(ImprovementTypes eNewValue)
 
 	if (getImprovementType() != eNewValue)
 	{
+		CvPlotGroup::connectionsChanged(this);	// see CvPlotGroup::isKnownConnected()
 		if (getImprovementType() != NO_IMPROVEMENT)
 		{
 			if (area())
@@ -5543,6 +5554,7 @@ void CvPlot::setRouteType(RouteTypes eNewValue, bool bUpdatePlotGroups)
 
 	if (getRouteType() != eNewValue)
 	{
+		CvPlotGroup::connectionsChanged(this);	// see CvPlotGroup::isKnownConnected()
 		bOldRoute = isRoute(); // XXX is this right???
 
 		updatePlotGroupBonus(false);
@@ -5622,6 +5634,7 @@ void CvPlot::setPlotCity(CvCity* pNewValue)
 
 	if (getPlotCity() != pNewValue)
 	{
+		CvPlotGroup::connectionsChanged(this);	// see CvPlotGroup::isKnownConnected()
 		// a city coming or going changes where cities can be founded and which plots are in a
 		// city's radius: see CvPlayerAI::AI_refreshFoundValues()
 		GC.getMapINLINE().foundValuesChanged(this, 4, 8);
@@ -7354,6 +7367,7 @@ void CvPlot::changeBlockadedCount(TeamTypes eTeam, int iChange)
 
 	if (iChange != 0)
 	{
+		CvPlotGroup::connectionsChanged(this);	// see CvPlotGroup::isKnownConnected()
 		if (NULL == m_aiBlockadedCount)
 		{
 			m_aiBlockadedCount = new short[MAX_TEAMS];
@@ -7696,6 +7710,7 @@ void CvPlot::setRevealed(TeamTypes eTeam, bool bNewValue, bool bTerrainOnly, Tea
 
 	if (isRevealed(eTeam, false) != bNewValue)
 	{
+		CvPlotGroup::connectionsChanged(this);	// see CvPlotGroup::isKnownConnected()
 		if (NULL == m_abRevealed)
 		{
 			m_abRevealed = new bool[MAX_TEAMS];
