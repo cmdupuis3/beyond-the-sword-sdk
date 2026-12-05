@@ -20,7 +20,8 @@ player's other workers are doing. They do not apply to a human's automated worke
 - Far jobs to the nearer worker (`AI_isIdleWorkerCloser()`): a worker leaves a job more
   than a turn away if another worker of the player in the same area has yet to decide this
   turn and is less than half as far from it. This applies where a worker looks over the
-  whole territory (bonuses, the next city to improve, routes, irrigation, forts).
+  whole territory (bonuses, the next city to improve, routes, irrigation, forts). Only
+  land workers are held to it: a work boat is never told that a land worker is nearer.
 
 ## What differs from stock
 Workers can choose other builds and other plots, and the game differs from the turn a rule
