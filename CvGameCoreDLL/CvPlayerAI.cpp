@@ -17829,8 +17829,9 @@ bool CvPlayerAI::AI_advancedStartDoRoute(CvPlot* pFromPlot, CvPlot* pToPlot)
 	FAssert(pToPlot != NULL);
 	
 	FAStarNode* pNode;
-	gDLL->getFAStarIFace()->ForceReset(&GC.getStepFinder());
-	if (gDLL->getFAStarIFace()->GeneratePath(&GC.getStepFinder(), pFromPlot->getX_INLINE(), pFromPlot->getY_INLINE(), pToPlot->getX_INLINE(), pToPlot->getY_INLINE(), false, 0, true))
+	// through CvMap, which keeps track of what the step finder has been asked: see CvMap::calculatePathDistance()
+	GC.getMapINLINE().resetPathDistance();
+	if (GC.getMapINLINE().generateStepPath(pFromPlot, pToPlot))
 	{
 		pNode = gDLL->getFAStarIFace()->GetLastNode(&GC.getStepFinder());
 		if (pNode != NULL)

@@ -27,6 +27,7 @@
 #include "CvInitCore.h"
 #include "CvInfos.h"
 #include "FProfiler.h"
+#include "BridgedThreads.h"
 #include "CyArgsList.h"
 
 #include "CvDLLEngineIFaceBase.h"
@@ -46,6 +47,16 @@ CvMap::CvMap()
 	m_paiNumBonusOnLand = NULL;
 
 	m_pMapPlots = NULL;
+
+	m_uiStepGeneration = 1;
+	m_uiStepRunsGeneration = 1;
+	m_uiStepUse = 0;
+	m_iStepStockStart = -1;
+	m_paStepRuns = NULL;
+	m_iStepRunFollowed = -1;
+	m_bStepRunLive = false;
+	m_bStepRunUnkept = false;
+	m_bStepExeAsStock = true;
 
 	reset(&defaultMapData);
 }
@@ -135,6 +146,15 @@ void CvMap::reset(CvMapInitData* pInitInfo)
 	m_bBonusPlotsDirty = true;
 	m_uiRoutesSeen = 0;
 	setFoundValuesAllDirty();
+	// another map: plot indices mean other plots (see calculatePathDistance())
+	stepDistancesChanged();
+	m_iStepStockStart = -1;
+	m_aiStepStockDests.clear();
+	m_aiStepStockDistances.clear();
+	m_paStepRuns = NULL;
+	m_iStepRunFollowed = -1;
+	m_bStepRunLive = false;
+	m_bStepRunUnkept = false;
 
 	//
 	// set grid size
@@ -1536,24 +1556,200 @@ bool CvMap::isMapCountsVerify() const
 }
 
 
+//
+// Step distances kept between requests.
+//
+// calculatePathDistance() asks the exe's step finder for the steps from one plot to another
+// through plots that can be entered and are in one area (stepValid, stepDestValid in
+// CvGameCoreUtils.cpp). The same requests are made again and again:
+// CvCityAI::AI_cachePlayerCloseness asks for every city in range of every city, several
+// times a turn.
+//
+// The answer is not simply the fewest steps. The exe's step finder keeps its search while
+// the start stays the same (every request passes bReuse) and answers from what that search
+// has already reached, so a distance depends on the requests made from that start before
+// it: on the standard seeded game a quarter of the answers are more than the fewest steps,
+// and one pair of plots in forty gets another answer than the time before. What an answer
+// does follow from is the run of requests made since the start last changed, and where each
+// plot's area is and whether it is impassable.
+//
+// So the runs are kept, a few for each start: the destinations asked for, in order, and the
+// answers. A run of requests that goes the way of a kept run is answered from it without
+// the exe. When it leaves the kept run, or there is none, the exe's step finder is reset and
+// given the requests of the run so far, which leaves it holding what the stock game's would,
+// and it answers from there on; what it answers is kept as a new run or added to the one
+// followed. Kept runs are dropped when a plot changes area or changes between passable and
+// impassable (stepDistancesChanged(), from CvPlot).
+//
+// CvUnitAI::AI_solveBlockageProblem() reads the path the step finder found, not only its
+// length, so generateStepPath() brings the step finder up to the stock game's in the same
+// way before the search, and the rest of that run is asked of the exe.
+//
+// STEP_DISTANCE_VERIFY, a global define for profile builds: the exe is asked every time, as
+// in the stock game, each answer a kept run would have given is compared with the exe's,
+// and each path read is compared with the path a reset step finder finds after the run's
+// requests. The counts are in the profile.
+//
+#ifdef BRIDGED_PROFILE
+static bool isStepDistanceVerify()
+{
+	static int iVerify = -1;
+	if (iVerify == -1)
+	{
+		iVerify = (GC.getDefineINT("STEP_DISTANCE_VERIFY") != 0) ? 1 : 0;
+	}
+	return (iVerify != 0);
+}
+
+// The plots of the path the step finder last found, destination first.
+static void stepFinderPath(const CvMap& kMap, std::vector<int>& aiPlots)
+{
+	aiPlots.clear();
+	for (FAStarNode* pNode = gDLL->getFAStarIFace()->GetLastNode(&GC.getStepFinder()); pNode != NULL; pNode = pNode->m_pParent)
+	{
+		aiPlots.push_back(kMap.plotNumINLINE(pNode->m_iX, pNode->m_iY));
+	}
+}
+#endif
+
+
 void CvMap::resetPathDistance()
 {
 	gDLL->getFAStarIFace()->ForceReset(&GC.getStepFinder());
+
+	// the stock game's step finder is as empty as this one now
+	m_iStepStockStart = -1;
+	m_aiStepStockDests.clear();
+	m_aiStepStockDistances.clear();
+	m_paStepRuns = NULL;
+	m_iStepRunFollowed = -1;
+	m_bStepRunLive = false;
+	m_bStepRunUnkept = false;
+	m_bStepExeAsStock = true;
 }
 
 
-int CvMap::calculatePathDistance(CvPlot *pSource, CvPlot *pDest)
+// A request from iSource is about to be answered. The stock game's step finder starts a new
+// search when the start is another plot: a new run.
+void CvMap::noteStepStart(int iSource)
 {
-	FAStarNode* pNode;
-
-	if (pSource == NULL || pDest == NULL)
+	if (m_uiStepRunsGeneration != m_uiStepGeneration)
 	{
-		return -1;
+		// plots have changed: the kept runs are of another map
+		m_aaStepRuns.clear();
+		m_uiStepRunsGeneration = m_uiStepGeneration;
+		m_paStepRuns = NULL;
+
+		if ((iSource == m_iStepStockStart) && !m_bStepRunUnkept)
+		{
+			// The run under way goes on over the changed plots, as the stock step finder's
+			// search does: the exe's from here, and nothing of it kept.
+			matchStockStepFinder(iSource);
+			endStepRunKeeping();
+		}
 	}
+
+	if (iSource != m_iStepStockStart)
+	{
+		m_iStepStockStart = iSource;
+		m_aiStepStockDests.clear();
+		m_aiStepStockDistances.clear();
+		m_iStepRunFollowed = -1;
+		m_bStepRunLive = false;
+		m_bStepRunUnkept = false;
+
+		if (((int)m_aaStepRuns.size()) >= STEP_STARTS_MAX)
+		{
+			m_aaStepRuns.clear();
+		}
+		m_paStepRuns = &m_aaStepRuns[iSource];
+	}
+}
+
+
+// Brings the exe's step finder to what the stock game's holds in the run under way from
+// iSource, if it has missed a search.
+void CvMap::matchStockStepFinder(int iSource)
+{
+	if (m_bStepExeAsStock)
+	{
+		return;
+	}
+
+#ifdef BRIDGED_PROFILE
+	static BridgedProfileSample kSample = { "step finder: reset and given the run's requests" };
+	BridgedProfileManual kTime(&kSample);
+#endif
+
+	FAssert(iSource == m_iStepStockStart);
+	FAssert(!m_bStepRunUnkept);
+
+	gDLL->getFAStarIFace()->ForceReset(&GC.getStepFinder());
+
+	CvPlot* pStart = plotByIndexINLINE(iSource);
+	for (size_t i = 0; i < m_aiStepStockDests.size(); i++)
+	{
+		CvPlot* pDest = plotByIndexINLINE(m_aiStepStockDests[i]);
+		gDLL->getFAStarIFace()->GeneratePath(&GC.getStepFinder(), pStart->getX_INLINE(), pStart->getY_INLINE(), pDest->getX_INLINE(), pDest->getY_INLINE(), false, 0, true);
+	}
+
+	m_bStepExeAsStock = true;
+}
+
+
+// The rest of the run under way is asked of the exe, which holds what the stock game's step
+// finder does, and none of it is kept.
+void CvMap::endStepRunKeeping()
+{
+	FAssert(m_bStepExeAsStock);
+	m_aiStepStockDests.clear();
+	m_aiStepStockDistances.clear();
+	m_iStepRunFollowed = -1;
+	m_bStepRunLive = true;
+	m_bStepRunUnkept = true;
+}
+
+
+// The kept run that goes the way the run under way has gone and has iDest next, or -1.
+int CvMap::findStepRun(int iDest) const
+{
+	const std::vector<StepRun>& aRuns = *m_paStepRuns;
+	const size_t uiAt = m_aiStepStockDests.size();
+
+	if (m_iStepRunFollowed != -1)
+	{
+		const StepRun& kRun = aRuns[m_iStepRunFollowed];
+		if ((kRun.aiDests.size() > uiAt) && (kRun.aiDests[uiAt] == iDest))
+		{
+			return m_iStepRunFollowed;
+		}
+	}
+
+	for (int iI = 0; iI < (int)aRuns.size(); iI++)
+	{
+		const StepRun& kRun = aRuns[iI];
+		if ((iI != m_iStepRunFollowed) && (kRun.aiDests.size() > uiAt) && (kRun.aiDests[uiAt] == iDest) &&
+			std::equal(m_aiStepStockDests.begin(), m_aiStepStockDests.end(), kRun.aiDests.begin()))
+		{
+			return iI;
+		}
+	}
+
+	return -1;
+}
+
+
+// The stock calculatePathDistance().
+int CvMap::askStepFinder(CvPlot* pSource, CvPlot* pDest)
+{
+#ifdef BRIDGED_PROFILE
+	static BridgedProfileSample kSample = { "step distance: asked of the exe" };
+	BridgedProfileManual kTime(&kSample);
+#endif
 
 	if (gDLL->getFAStarIFace()->GeneratePath(&GC.getStepFinder(), pSource->getX_INLINE(), pSource->getY_INLINE(), pDest->getX_INLINE(), pDest->getY_INLINE(), false, 0, true))
 	{
-		pNode = gDLL->getFAStarIFace()->GetLastNode(&GC.getStepFinder());
+		FAStarNode* pNode = gDLL->getFAStarIFace()->GetLastNode(&GC.getStepFinder());
 
 		if (pNode != NULL)
 		{
@@ -1562,6 +1758,161 @@ int CvMap::calculatePathDistance(CvPlot *pSource, CvPlot *pDest)
 	}
 
 	return -1; // no passable path exists
+}
+
+
+int CvMap::calculatePathDistance(CvPlot *pSource, CvPlot *pDest)
+{
+	if (pSource == NULL || pDest == NULL)
+	{
+		return -1;
+	}
+
+	FAssert(!BridgedThreads::isWorkerThread());
+
+	const int iSource = plotNumINLINE(pSource->getX_INLINE(), pSource->getY_INLINE());
+	const int iDest = plotNumINLINE(pDest->getX_INLINE(), pDest->getY_INLINE());
+
+	noteStepStart(iSource);
+
+	if (m_bStepRunUnkept)
+	{
+		return askStepFinder(pSource, pDest);
+	}
+
+	if (((int)m_aiStepStockDests.size()) >= STEP_REQUESTS_MAX)
+	{
+		// long enough: no more of this run is listed or kept
+		matchStockStepFinder(iSource);
+		endStepRunKeeping();
+		return askStepFinder(pSource, pDest);
+	}
+
+	if (!m_bStepRunLive)
+	{
+		const int iRun = findStepRun(iDest);
+
+		if (iRun != -1)
+		{
+			StepRun& kRun = (*m_paStepRuns)[iRun];
+			int iDistance = kRun.aiDistances[m_aiStepStockDests.size()];
+			m_iStepRunFollowed = iRun;
+			kRun.uiLastUse = ++m_uiStepUse;
+
+#ifdef BRIDGED_PROFILE
+			if (isStepDistanceVerify())
+			{
+				static BridgedProfileSample aSamples[2] = { { "step distance verify: kept distances checked" }, { "step distance verify: KEPT DISTANCE DIFFERS" } };
+				const int iExeDistance = askStepFinder(pSource, pDest);
+				bridgedProfileAdd(&aSamples[(iExeDistance == iDistance) ? 0 : 1], 0);
+				iDistance = iExeDistance;
+			}
+			else
+#endif
+			{
+#ifdef BRIDGED_PROFILE
+				static BridgedProfileSample kSample = { "step distance: kept" };
+				bridgedProfileAdd(&kSample, 0);
+#endif
+				// the exe's step finder now lacks a search the stock game's has made
+				m_bStepExeAsStock = false;
+			}
+
+			m_aiStepStockDests.push_back(iDest);
+			m_aiStepStockDistances.push_back(iDistance);
+			return iDistance;
+		}
+
+		// No kept run goes on this way: the exe's from here.
+		matchStockStepFinder(iSource);
+		m_bStepRunLive = true;
+
+		std::vector<StepRun>& aRuns = *m_paStepRuns;
+		if ((m_iStepRunFollowed == -1) || (aRuns[m_iStepRunFollowed].aiDests.size() != m_aiStepStockDests.size()))
+		{
+			// kept as a run of its own, in place of the one longest unused if there are enough
+			if (((int)aRuns.size()) < STEP_RUNS_PER_START)
+			{
+				aRuns.push_back(StepRun());
+				m_iStepRunFollowed = ((int)aRuns.size()) - 1;
+			}
+			else
+			{
+				m_iStepRunFollowed = 0;
+				for (int iI = 1; iI < (int)aRuns.size(); iI++)
+				{
+					if (aRuns[iI].uiLastUse < aRuns[m_iStepRunFollowed].uiLastUse)
+					{
+						m_iStepRunFollowed = iI;
+					}
+				}
+			}
+			aRuns[m_iStepRunFollowed].aiDests = m_aiStepStockDests;
+			aRuns[m_iStepRunFollowed].aiDistances = m_aiStepStockDistances;
+		}
+		// otherwise the run followed ends here, and this one is that run going on
+	}
+
+	const int iDistance = askStepFinder(pSource, pDest);
+
+	StepRun& kRun = (*m_paStepRuns)[m_iStepRunFollowed];
+	kRun.aiDests.push_back(iDest);
+	kRun.aiDistances.push_back(iDistance);
+	kRun.uiLastUse = ++m_uiStepUse;
+
+	m_aiStepStockDests.push_back(iDest);
+	m_aiStepStockDistances.push_back(iDistance);
+
+	return iDistance;
+}
+
+
+bool CvMap::generateStepPath(CvPlot* pSource, CvPlot* pDest)
+{
+	FAssert(pSource != NULL);
+	FAssert(pDest != NULL);
+	FAssert(!BridgedThreads::isWorkerThread());
+
+	const int iSource = plotNumINLINE(pSource->getX_INLINE(), pSource->getY_INLINE());
+
+	noteStepStart(iSource);
+	matchStockStepFinder(iSource);
+
+	bool bFound = gDLL->getFAStarIFace()->GeneratePath(&GC.getStepFinder(), pSource->getX_INLINE(), pSource->getY_INLINE(), pDest->getX_INLINE(), pDest->getY_INLINE(), false, 0, true);
+
+#ifdef BRIDGED_PROFILE
+	// The exe has made every search the stock game's has. Would a reset one given the run's
+	// requests have found the same path?
+	if (isStepDistanceVerify() && !m_bStepRunUnkept)
+	{
+		static BridgedProfileSample aSamples[2] = { { "step path verify: paths checked" }, { "step path verify: PATH DIFFERS AFTER A RESET" } };
+		std::vector<int> aiPath;
+		std::vector<int> aiPathAgain;
+		if (bFound)
+		{
+			stepFinderPath(*this, aiPath);
+		}
+
+		m_bStepExeAsStock = false;
+		matchStockStepFinder(iSource);
+		const bool bFoundAgain = gDLL->getFAStarIFace()->GeneratePath(&GC.getStepFinder(), pSource->getX_INLINE(), pSource->getY_INLINE(), pDest->getX_INLINE(), pDest->getY_INLINE(), false, 0, true);
+		if (bFoundAgain)
+		{
+			stepFinderPath(*this, aiPathAgain);
+		}
+
+		bridgedProfileAdd(&aSamples[((bFound == bFoundAgain) && (aiPath == aiPathAgain)) ? 0 : 1], 0);
+		bFound = bFoundAgain;
+	}
+#endif
+
+	// this search is in the step finder now, and no kept run has one like it
+	if (!m_bStepRunUnkept)
+	{
+		endStepRunKeeping();
+	}
+
+	return bFound;
 }
 
 //

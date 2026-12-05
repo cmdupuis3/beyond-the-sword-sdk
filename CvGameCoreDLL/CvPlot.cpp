@@ -4010,6 +4010,7 @@ void CvPlot::setArea(int iNewValue)
 		}
 
 		m_iArea = iNewValue;
+		GC.getMapINLINE().stepDistancesChanged();	// see CvMap::calculatePathDistance()
 		invalidateLandTargets();	// see CvTeamAI::AI_calculateAdjacentLandPlots()
 		m_pPlotArea = NULL;
 		GC.getMapINLINE().setAreaPlotsDirty();
@@ -4907,6 +4908,7 @@ void CvPlot::setPlotType(PlotTypes eNewValue, bool bRecalculate, bool bRebuildGr
 		updateSeeFromSight(false, true);
 
 		m_ePlotType = eNewValue;
+		GC.getMapINLINE().stepDistancesChanged();	// see CvMap::calculatePathDistance()
 		invalidateLandTargets();	// see CvTeamAI::AI_calculateAdjacentLandPlots()
 		GC.getMapINLINE().setFoundValuesAllDirty();	// see CvPlayerAI::AI_refreshFoundValues()
 
@@ -5160,7 +5162,12 @@ void CvPlot::setTerrainType(TerrainTypes eNewValue, bool bRecalculate, bool bReb
 			updateSeeFromSight(false, true);
 		}
 
+		const bool bWasImpassable = isImpassable();
 		m_eTerrainType = eNewValue;
+		if (isImpassable() != bWasImpassable)
+		{
+			GC.getMapINLINE().stepDistancesChanged();	// see CvMap::calculatePathDistance()
+		}
 		cityBuildsChanged();	// see CvCityAI::AI_isBestBuildKept()
 		GC.getMapINLINE().foundValuesChanged(this, 3, 7);	// see CvPlayerAI::AI_refreshFoundValues()
 
@@ -5240,7 +5247,12 @@ void CvPlot::setFeatureType(FeatureTypes eNewValue, int iVariety)
 			updateSeeFromSight(false, true);
 		}
 
+		const bool bWasImpassable = isImpassable();
 		m_eFeatureType = eNewValue;
+		if (isImpassable() != bWasImpassable)
+		{
+			GC.getMapINLINE().stepDistancesChanged();	// see CvMap::calculatePathDistance()
+		}
 		cityBuildsChanged();	// see CvCityAI::AI_isBestBuildKept()
 		GC.getMapINLINE().foundValuesChanged(this, 3, 7);	// see CvPlayerAI::AI_refreshFoundValues()
 		m_iFeatureVariety = iVariety;
