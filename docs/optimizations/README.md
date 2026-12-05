@@ -16,6 +16,7 @@
 | [City-site scores kept between turns](found-value-cache.md) | 1 | shrinks | early | medium |
 | [Define lookups kept by name](define-lookup-cache.md) | 1 | not measured | const | medium |
 | [Feature graphics left until seen](feature-graphics-when-seen.md) | 1 | shrinks | early | medium |
+| [Global warming: redraws once a turn, and switches](global-warming-redraws.md) | 1 | not measured | late | medium |
 | [Groups found in the cycle list without a search](group-cycle-places.md) | 1 | grows | late | medium |
 | [Layouts off the screen made a few at a time](layouts-off-screen.md) | 1 | grows | late | medium |
 | [Layouts out of sight made a few at a time](layouts-out-of-sight.md) | 1 | grows | late | medium |
