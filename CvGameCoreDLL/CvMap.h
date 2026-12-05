@@ -328,6 +328,15 @@ public:
 	const std::vector<int>& getAreaPlotIndices(int iArea) const;
 	void setAreaPlotsDirty() { m_bAreaPlotsDirty = true; }
 
+	// The exe's step finder, when its path is wanted and not only its length: the same
+	// search calculatePathDistance() asks for, left in GC.getStepFinder() for the caller to
+	// read. Every request for the step finder goes through here, calculatePathDistance() or
+	// resetPathDistance(): see calculatePathDistance() in CvMap.cpp for why.
+	bool generateStepPath(CvPlot* pSource, CvPlot* pDest);
+	// A plot's area or whether it can be entered has changed: the kept step distances are
+	// no longer good. See calculatePathDistance() in CvMap.cpp.
+	void stepDistancesChanged() { m_uiStepGeneration++; }
+
 	// Whether a route of this type has been on some plot since the game was started or loaded.
 	// Never cleared during a game, so a path can use no route that is not seen. For bounds on
 	// how far a unit can move in a turn: see CvUnitAI::AI_maxStepsPerTurn().
@@ -404,6 +413,35 @@ protected:
 	mutable bool m_bBonusPlotsDirty;
 	mutable std::vector<int> m_aiBonusPlots;					// see getBonusPlotIndices()
 	mutable std::vector<std::vector<int> > m_aaiBonusPlots;	// by bonus type
+
+	// Step distances kept between requests: see calculatePathDistance() in CvMap.cpp.
+	struct StepRun
+	{
+		StepRun() : uiLastUse(0) {}
+		std::vector<int> aiDests;		// the destinations asked for from one start, in order
+		std::vector<int> aiDistances;	// what the exe's step finder answered
+		unsigned int uiLastUse;
+	};
+	enum { STEP_REQUESTS_MAX = 256 };		// the most requests of a run that are listed and kept
+	enum { STEP_RUNS_PER_START = 4 };
+	enum { STEP_STARTS_MAX = 4096 };
+	std::map<int, std::vector<StepRun> > m_aaStepRuns;	// by start plot: the runs kept
+	unsigned int m_uiStepRunsGeneration;		// m_uiStepGeneration when they were kept
+	unsigned int m_uiStepGeneration;
+	unsigned int m_uiStepUse;
+	int m_iStepStockStart;						// plot the stock game's step finder last searched from, -1 after a reset
+	std::vector<int> m_aiStepStockDests;		// the run under way: what it was asked for from there, in order,
+	std::vector<int> m_aiStepStockDistances;	// and answered
+	std::vector<StepRun>* m_paStepRuns;			// the kept runs from that plot
+	int m_iStepRunFollowed;						// which of them the run under way has gone the way of, or -1
+	bool m_bStepRunLive;						// the run under way has left the kept runs: the exe is asked
+	bool m_bStepRunUnkept;						// and the run is no longer listed or kept
+	bool m_bStepExeAsStock;						// the exe's step finder has made every search the stock game's has
+	void noteStepStart(int iSource);
+	void matchStockStepFinder(int iSource);
+	void endStepRunKeeping();
+	int findStepRun(int iDest) const;
+	int askStepFinder(CvPlot* pSource, CvPlot* pDest);
 
 	bool m_bSymbolsDeferred;		// CvGame::update() is running: keep symbol updates for its end
 	mutable int m_iCityLayoutUpdates;	// layouts out of the active team's sight that the exe may still
