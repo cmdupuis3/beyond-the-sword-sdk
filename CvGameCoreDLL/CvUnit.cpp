@@ -26,6 +26,11 @@
 #include "FProfiler.h"
 #include "CvPopupInfo.h"
 #include "CvArtFileMgr.h"
+#include "ProbeLap.h"
+
+#ifdef BRIDGED_PROFILE
+int g_iMoveProbeDepth = 0;
+#endif
 
 // Public Functions...
 
@@ -2722,9 +2727,13 @@ void CvUnit::move(CvPlot* pPlot, bool bShow)
 
 	CvPlot* pOldPlot = plot();
 
+	PROBE_LAP_START(kLap)
 	changeMoves(pPlot->movementCost(this, plot()));
+	MOVE_LAP(kLap, "move(): cost of the step")
 
 	setXY(pPlot->getX_INLINE(), pPlot->getY_INLINE(), true, true, bShow && pPlot->isVisibleToWatchingHuman(), bShow);
+
+	MOVE_LAP(kLap, "move(): setXY")
 
 	//change feature
 	FeatureTypes featureType = pPlot->getFeatureType();
@@ -2755,6 +2764,8 @@ void CvUnit::move(CvPlot* pPlot, bool bShow)
 		}
 	}
 
+	MOVE_LAP(kLap, "move(): feature, birds")
+
 	// Sent for every plot a unit moves; the stock handler (onUnitMove in CvEventManager.py)
 	// only writes to the log when movement logging is on. A mod that does not use the event
 	// can set the define SKIP_ON_UNIT_MOVE_CALLBACK to 1 to leave it out: see
@@ -2763,6 +2774,7 @@ void CvUnit::move(CvPlot* pPlot, bool bShow)
 	{
 		CvEventReporter::getInstance().unitMove(pPlot, this, pOldPlot);
 	}
+	MOVE_LAP(kLap, "move(): unitMove event")
 }
 
 // false if unit is killed
@@ -9305,7 +9317,9 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 	// A unit arriving on a plot or leaving one (this is also how units appear and die) changes
 	// where groups can go, what they would have to attack and where they are in danger. A
 	// search tree the K-Mod pathfinder has kept does not show that.
+	PROBE_LAP_START(kLap)
 	CvSelectionGroup::unitMoves(this, plot(), GC.getMapINLINE().plotINLINE(iX, iY));
+	MOVE_LAP(kLap, "setXY: path trees dropped")
 
 	if (getGroup() != NULL)
 	{
@@ -9324,6 +9338,7 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 		bShow = false;
 	}
 
+	MOVE_LAP(kLap, "setXY: blockade, leave the group")
 	pNewPlot = GC.getMapINLINE().plotINLINE(iX, iY);
 
 	if (pNewPlot != NULL)
@@ -9395,13 +9410,16 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 		}
 	}
 
+	MOVE_LAP(kLap, "setXY: units and goody on the new plot")
 	pOldPlot = plot();
 
 	if (pOldPlot != NULL)
 	{
 		pOldPlot->removeUnit(this, bUpdate && !hasCargo());
+		MOVE_LAP(kLap, "setXY: old plot, unit list")
 
 		pOldPlot->changeAdjacentSight(getTeam(), visibilityRange(), false, this, true);
+		MOVE_LAP(kLap, "setXY: old plot, sight")
 
 		pOldPlot->area()->changeUnitsPerPlayer(getOwnerINLINE(), -1);
 		pOldPlot->area()->changePower(getOwnerINLINE(), -(m_pUnitInfo->getPowerValue()));
@@ -9467,6 +9485,7 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 			}
 		}
 
+		MOVE_LAP(kLap, "setXY: old plot, counts and cities")
 		if (pOldPlot->isActiveVisible(true))
 		{
 			pOldPlot->updateMinimapColor();
@@ -9480,6 +9499,7 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 		}
 	}
 
+	MOVE_LAP(kLap, "setXY: old plot, minimap and selection")
 	if (pNewPlot != NULL)
 	{
 		m_iX = pNewPlot->getX_INLINE();
@@ -9533,9 +9553,12 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 
 		setFortifyTurns(0);
 
+		MOVE_LAP(kLap, "setXY: new plot, city capture, facing")
 		pNewPlot->changeAdjacentSight(getTeam(), visibilityRange(), true, this, true); // needs to be here so that the square is considered visible when we move into it...
+		MOVE_LAP(kLap, "setXY: new plot, sight")
 
 		pNewPlot->addUnit(this, bUpdate && !hasCargo());
+		MOVE_LAP(kLap, "setXY: new plot, unit list")
 
 		pNewPlot->area()->changeUnitsPerPlayer(getOwnerINLINE(), 1);
 		pNewPlot->area()->changePower(getOwnerINLINE(), m_pUnitInfo->getPowerValue());
@@ -9560,6 +9583,7 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 			load();
 		}
 
+		MOVE_LAP(kLap, "setXY: new plot, counts and load")
 		for (iI = nextTeamSlotInUse(-1, MAX_CIV_TEAMS); iI < MAX_CIV_TEAMS; iI = nextTeamSlotInUse(iI, MAX_CIV_TEAMS))
 		{
 			if (GET_TEAM((TeamTypes)iI).isAlive())
@@ -9574,6 +9598,7 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 			}
 		}
 
+		MOVE_LAP(kLap, "setXY: new plot, teams meet")
 		pNewCity = pNewPlot->getPlotCity();
 
 		if (pNewCity != NULL)
@@ -9618,11 +9643,13 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 			}
 		}
 
+		MOVE_LAP(kLap, "setXY: new plot, cities")
 		if (pNewPlot->isActiveVisible(true))
 		{
 			pNewPlot->updateMinimapColor();
 		}
 
+		MOVE_LAP(kLap, "setXY: new plot, minimap")
 		if (GC.IsGraphicsInitialized())
 		{
 			//override bShow if check plot visible
@@ -9652,6 +9679,7 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 			}
 		}
 
+		MOVE_LAP(kLap, "setXY: new plot, exe places the unit")
 		if (pNewPlot == gDLL->getInterfaceIFace()->getSelectionPlot())
 		{
 			gDLL->getInterfaceIFace()->verifyPlotListColumn();
@@ -9660,6 +9688,7 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 		}
 	}
 
+	MOVE_LAP(kLap, "setXY: new plot, selection")
 	if (pOldPlot != NULL)
 	{
 		if (hasCargo())
@@ -9679,6 +9708,7 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 		}
 	}
 
+	MOVE_LAP(kLap, "setXY: cargo follows")
 	if (bUpdate && hasCargo())
 	{
 		if (pOldPlot != NULL)
@@ -9694,9 +9724,11 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 		}
 	}
 
+	MOVE_LAP(kLap, "setXY: centre units, with cargo")
 	FAssert(pOldPlot != pNewPlot);
 	GET_PLAYER(getOwnerINLINE()).updateGroupCycle(this);
 
+	MOVE_LAP(kLap, "setXY: group cycle list")
 	setInfoBarDirty(true);
 
 	if (IsSelected())
@@ -9716,8 +9748,10 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 		gDLL->getEntityIFace()->updateEnemyGlow(getUnitEntity());
 	}
 
+	MOVE_LAP(kLap, "setXY: info bar, selection, glow (exe)")
 	// report event to Python, along with some other key state
 	CvEventReporter::getInstance().unitSetXY(pNewPlot, this);
+	MOVE_LAP(kLap, "setXY: unitSetXY event")
 }
 
 

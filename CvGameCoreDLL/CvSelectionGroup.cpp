@@ -22,6 +22,7 @@
 #include "CvDLLPythonIFaceBase.h"
 #include <set>
 #include "CvEventReporter.h"
+#include "ProbeLap.h"
 
 
 KmodPathFinder CvSelectionGroup::path_finder;
@@ -3326,6 +3327,15 @@ void CvSelectionGroup::groupMove(CvPlot* pPlot, bool bCombat, CvUnit* pCombatUni
 {
 	PROFILE_FUNC();
 
+#ifdef BRIDGED_PROFILE
+	g_iMoveProbeDepth++;
+	{
+		static BridgedProfileSample kUnits = { "move, in groupMove: units in the group; calls = units" };
+		bridgedProfileAdd(&kUnits, 0, getNumUnits());
+	}
+#endif
+	PROBE_LAP_START(kLap)
+
 	CLLNode<IDInfo>* pUnitNode;
 	CvUnit* pLoopUnit;
 
@@ -3338,14 +3348,19 @@ void CvSelectionGroup::groupMove(CvPlot* pPlot, bool bCombat, CvUnit* pCombatUni
 
 		if ((pLoopUnit->canMove() && ((bCombat && (!(pLoopUnit->isNoCapture()) || !(pPlot->isEnemyCity(*pLoopUnit)))) ? pLoopUnit->canMoveOrAttackInto(pPlot) : pLoopUnit->canMoveInto(pPlot))) || (pLoopUnit == pCombatUnit))
 		{
+			MOVE_LAP(kLap, "groupMove: test, unit can move in")
 			pLoopUnit->move(pPlot, true);
+			MOVE_LAP(kLap, "groupMove: move()")
 		}
 		else
 		{
+			MOVE_LAP(kLap, "groupMove: test, unit cannot move in")
 			pLoopUnit->joinGroup(NULL, true);
 			pLoopUnit->ExecuteMove(((float)(GC.getMissionInfo(MISSION_MOVE_TO).getTime() * gDLL->getMillisecsPerTurn())) / 1000.0f, false);
 		}
 	}
+
+	MOVE_LAP(kLap, "groupMove: units left behind")
 
 	//execute move
 	if(bEndMove || !canAllMove())
@@ -3359,6 +3374,10 @@ void CvSelectionGroup::groupMove(CvPlot* pPlot, bool bCombat, CvUnit* pCombatUni
 			pLoopUnit->ExecuteMove(((float)(GC.getMissionInfo(MISSION_MOVE_TO).getTime() * gDLL->getMillisecsPerTurn())) / 1000.0f, false);
 		}
 	}
+	MOVE_LAP(kLap, "groupMove: ExecuteMove (exe)")
+#ifdef BRIDGED_PROFILE
+	g_iMoveProbeDepth--;
+#endif
 }
 
 
