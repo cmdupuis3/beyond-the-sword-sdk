@@ -47,6 +47,7 @@
 | [AI turns not played out for the human](ai-turns-not-played-out.md) | 1 | not measured | not measured | low |
 | [Bonus and unit counts from the plots that can count](bonus-and-unit-counts.md) | 1 | grows | late | low |
 | [Building-value inputs once per production choice](building-value-inputs.md) | 1 | not measured | late | low |
+| [Coastal land answered from a number kept per plot](coastal-land-kept.md) | 1 | flat | late | low |
 | [Collateral damage ties by plot order](collateral-ties.md) | 1 | not measured | not measured | low |
 | [Enemy-team word and team index loops](team-index.md) | 1 | not measured | late | low |
 | [Groups heading for a plot counted per plot](mission-target-counts.md) | 1 | not measured | late | low |
