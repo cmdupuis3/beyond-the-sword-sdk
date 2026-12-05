@@ -17,6 +17,7 @@
 | [City values kept during citizen assignment](citizen-assignment-values.md) | 1 | not measured | late | medium |
 | [City-site scores kept between turns](found-value-cache.md) | 1 | shrinks | early | medium |
 | [Define lookups kept by name](define-lookup-cache.md) | 1 | not measured | const | medium |
+| [Enemy-unit questions and range searches answered from the map's index](enemy-units-and-range-searches.md) | 1 | grows | late | medium |
 | [Feature graphics left until seen](feature-graphics-when-seen.md) | 1 | shrinks | early | medium |
 | [Global warming: redraws once a turn, and switches](global-warming-redraws.md) | 1 | not measured | late | medium |
 | [Groups found in the cycle list without a search](group-cycle-places.md) | 1 | grows | late | medium |
