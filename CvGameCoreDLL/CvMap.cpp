@@ -47,6 +47,7 @@ CvMap::CvMap()
 	m_paiNumBonusOnLand = NULL;
 
 	m_pMapPlots = NULL;
+	m_bCoastDirty = true;
 
 	m_uiStepGeneration = 1;
 	m_uiStepRunsGeneration = 1;
@@ -123,6 +124,7 @@ void CvMap::uninit()
 	SAFE_DELETE_ARRAY(m_paiNumBonusOnLand);
 
 	SAFE_DELETE_ARRAY(m_pMapPlots);
+	m_bCoastDirty = true;
 
 	m_areas.uninit();
 }
@@ -1556,6 +1558,54 @@ bool CvMap::isMapCountsVerify() const
 }
 
 
+// See CvMap.h.
+const int* CvMap::getCoastWaterTiles() const
+{
+	static int iStock = -1;
+	if (iStock == -1)
+	{
+		iStock = (GC.getDefineINT("COASTAL_LAND_STOCK") != 0) ? 1 : 0;
+	}
+	if (iStock != 0)
+	{
+		return NULL;
+	}
+
+	if (m_bCoastDirty)
+	{
+		if (BridgedThreads::isInBurst())
+		{
+			return NULL;
+		}
+
+		PROFILE("CvMap::getCoastWaterTiles: made");
+
+		m_aiCoastWaterTiles.assign(numPlotsINLINE(), ((int)COAST_NO_WATER));
+
+		for (int iI = 0; iI < numPlotsINLINE(); iI++)
+		{
+			const CvPlot& kPlot = m_pMapPlots[iI];
+			for (int iJ = 0; iJ < NUM_DIRECTION_TYPES; iJ++)
+			{
+				const CvPlot* pAdjacentPlot = plotDirection(kPlot.getX_INLINE(), kPlot.getY_INLINE(), ((DirectionTypes)iJ));
+				if ((pAdjacentPlot != NULL) && pAdjacentPlot->isWater())
+				{
+					if (pAdjacentPlot->area() == NULL)
+					{
+						return NULL;	// the areas are being made: not now
+					}
+					m_aiCoastWaterTiles[iI] = std::max(m_aiCoastWaterTiles[iI], pAdjacentPlot->area()->getNumTiles());
+				}
+			}
+		}
+
+		m_bCoastDirty = false;
+	}
+
+	return (m_aiCoastWaterTiles.empty() ? NULL : &m_aiCoastWaterTiles[0]);
+}
+
+
 //
 // Step distances kept between requests.
 //
@@ -1964,6 +2014,7 @@ void CvMap::read(FDataStreamBase* pStream)
 	// setRouteType()
 	m_bAreaPlotsDirty = true;
 	m_bBonusPlotsDirty = true;
+	m_bCoastDirty = true;
 	for (int iI = 0; iI < numPlotsINLINE(); iI++)
 	{
 		noteRoute(m_pMapPlots[iI].getRouteType());

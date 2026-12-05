@@ -323,6 +323,16 @@ public:
 	const std::vector<int>& getAreaPlotIndices(int iArea) const;
 	void setAreaPlotsDirty() { m_bAreaPlotsDirty = true; }
 
+	// For CvPlot::isCoastalLand(): per plot index, the tiles of the largest water area with a
+	// plot beside that plot, or COAST_NO_WATER. Made again for the whole map, when next asked
+	// for, after a plot changes area or plot type or an area's tile count changes. NULL when
+	// it cannot be made now (a burst's thread found it out of date, or the areas are being
+	// made) or COASTAL_LAND_STOCK=1, a global define, is set: the caller then looks at the
+	// neighbours as before.
+	enum { COAST_NO_WATER = -0x7fffffff - 1 };
+	const int* getCoastWaterTiles() const;
+	void setCoastDirty() { m_bCoastDirty = true; }
+
 	// The exe's step finder, when its path is wanted and not only its length: the same
 	// search calculatePathDistance() asks for, left in GC.getStepFinder() for the caller to
 	// read. Every request for the step finder goes through here, calculatePathDistance() or
@@ -403,6 +413,9 @@ protected:
 	mutable bool m_bBonusPlotsDirty;
 	mutable std::vector<int> m_aiBonusPlots;					// see getBonusPlotIndices()
 	mutable std::vector<std::vector<int> > m_aaiBonusPlots;	// by bonus type
+
+	mutable bool m_bCoastDirty;
+	mutable std::vector<int> m_aiCoastWaterTiles;	// see getCoastWaterTiles()
 
 	// Step distances kept between requests: see calculatePathDistance() in CvMap.cpp.
 	struct StepRun

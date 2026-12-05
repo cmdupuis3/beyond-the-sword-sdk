@@ -371,6 +371,7 @@ void CvArea::changeNumTiles(int iChange)
 
 		m_iNumTiles = (m_iNumTiles + iChange);
 		FAssert(getNumTiles() >= 0);
+		GC.getMapINLINE().setCoastDirty();	// see CvMap::getCoastWaterTiles()
 
 		if (bOldLake != isLake())
 		{
