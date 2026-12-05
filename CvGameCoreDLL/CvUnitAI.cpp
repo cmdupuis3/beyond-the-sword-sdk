@@ -6965,7 +6965,9 @@ bool CvUnitAI::AI_shadow(UnitAITypes eUnitAI, int iMax, int iMaxRatio, bool bWit
 	{
 		if (pLoopUnit != this)
 		{
-			if (AI_plotValid(pLoopUnit->plot()))
+			// AI_plotValid() is asked further in, after the tests that cost less: for a ship and a
+			// city plot it looks at every unit on the plot. None of these tests changes anything, so
+			// their order does not matter to the result.
 			{
 				if (pLoopUnit->isGroupHead())
 				{
@@ -6975,7 +6977,7 @@ bool CvUnitAI::AI_shadow(UnitAITypes eUnitAI, int iMax, int iMaxRatio, bool bWit
 						{
 							if (pLoopUnit->getGroup()->baseMoves() <= getGroup()->baseMoves())
 							{
-								if (!bWithCargoOnly || pLoopUnit->getGroup()->hasCargo())
+								if ((!bWithCargoOnly || pLoopUnit->getGroup()->hasCargo()) && AI_plotValid(pLoopUnit->plot()))
 								{
 									int iShadowerCount = GET_PLAYER(getOwnerINLINE()).AI_unitTargetMissionAIs(pLoopUnit, MISSIONAI_SHADOW, getGroup());
 									if (((-1 == iMax) || (iShadowerCount < iMax)) &&
@@ -7073,13 +7075,15 @@ bool CvUnitAI::AI_group(UnitAITypes eUnitAI, int iMaxGroup, int iMaxOwnUnitAI, i
 	{
 		CvSelectionGroup* pLoopGroup = pLoopUnit->getGroup();
 		CvPlot* pPlot = pLoopUnit->plot();
-		if (AI_plotValid(pPlot))
+		// AI_plotValid() is asked further in, after the tests that cost less: for a ship and a
+		// city plot it looks at every unit on the plot. None of these tests changes anything, so
+		// their order does not matter to the result.
 		{
 			if (iMaxPath > 0 || pPlot == plot())
 			{
 				if (!isEnemy(pPlot->getTeam()))
 				{
-					if (AI_allowGroup(pLoopUnit, eUnitAI))
+					if (AI_allowGroup(pLoopUnit, eUnitAI) && AI_plotValid(pPlot))
 					{
 						if ((iMaxGroup == -1) || ((pLoopGroup->getNumUnits() + GET_PLAYER(getOwnerINLINE()).AI_unitTargetMissionAIs(pLoopUnit, MISSIONAI_GROUP, getGroup())) <= (iMaxGroup + ((bStackOfDoom) ? AI_stackOfDoomExtra() : 0))))
 						{
@@ -7297,7 +7301,9 @@ bool CvUnitAI::AI_load(UnitAITypes eUnitAI, MissionAITypes eMissionAI, UnitAITyp
 	{
 		if (pLoopUnit != this)
 		{
-			if (AI_plotValid(pLoopUnit->plot()))
+			// the unit AI type is asked again below; here it keeps AI_plotValid() and
+			// canLoadUnit() to the few units that can be the transport
+			if ((pLoopUnit->AI_getUnitAIType() == eUnitAI) && AI_plotValid(pLoopUnit->plot()))
 			{
 				if (canLoadUnit(pLoopUnit, pLoopUnit->plot()))
 				{
@@ -7830,9 +7836,10 @@ bool CvUnitAI::AI_guardBonus(int iMinValue)
 		iI = ((paiScanPlots != NULL) ? (*paiScanPlots)[iScan] : iScan);
 		pLoopPlot = GC.getMapINLINE().plotByIndexINLINE(iI);
 
-		if (AI_plotValid(pLoopPlot))
+		// (a block that was "if (AI_plotValid(pLoopPlot))": it is asked with the owner now,
+		// after it, since few plots are the player's own)
 		{
-			if (pLoopPlot->getOwnerINLINE() == getOwnerINLINE())
+			if ((pLoopPlot->getOwnerINLINE() == getOwnerINLINE()) && AI_plotValid(pLoopPlot))
 			{
 				eNonObsoleteBonus = pLoopPlot->getNonObsoleteBonusType(getTeam());
 
@@ -10108,9 +10115,10 @@ bool CvUnitAI::AI_protect(int iOddsThreshold)
 		iI = ((paiScanPlots != NULL) ? (*paiScanPlots)[iScan] : iScan);
 		pLoopPlot = GC.getMapINLINE().plotByIndexINLINE(iI);
 
-		if (AI_plotValid(pLoopPlot))
+		// (a block that was "if (AI_plotValid(pLoopPlot))": it is asked with the owner now,
+		// after it, since few plots are the player's own)
 		{
-			if (pLoopPlot->getOwnerINLINE() == getOwnerINLINE())
+			if ((pLoopPlot->getOwnerINLINE() == getOwnerINLINE()) && AI_plotValid(pLoopPlot))
 			{
 				if (pLoopPlot->isVisibleEnemyUnit(this))
 				{
@@ -17506,7 +17514,9 @@ int CvUnitAI::AI_searchRange(int iRange)
 // XXX at some point test the game with and without this function...
 bool CvUnitAI::AI_plotValid(CvPlot* pPlot)
 {
-	PROFILE_FUNC();
+	// No profile scope here: this is called some hundreds of millions of times in a long
+	// game and does very little, so a scope's own cost (about 18 ns a call) was nearly all
+	// of the time shown for it, and for the functions that call it.
 
 	if (m_pUnitInfo->isNoRevealMap() && willRevealByMove(pPlot))
 	{
@@ -17520,7 +17530,9 @@ bool CvUnitAI::AI_plotValid(CvPlot* pPlot)
 		{
 			return true;
 		}
-		else if (pPlot->isFriendlyCity(*this, true) && pPlot->isCoastalLand())
+		// isFriendlyCity() looks at every unit on the plot for an enemy, so what costs less
+		// is asked first: is there a city or fort at all, and is it on the coast
+		else if (pPlot->isCity(true, getTeam()) && pPlot->isCoastalLand() && pPlot->isFriendlyCity(*this, true))
 		{
 			return true;
 		}
