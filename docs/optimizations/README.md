@@ -13,6 +13,7 @@
 | [AI attitudes kept between changes](attitude-cache.md) | 1 | not measured | const | medium |
 | [Bonus value skips buildings with no effect](bonus-value.md) | 1 | not measured | const | medium |
 | [Cheap tests asked before AI_plotValid](cheap-tests-before-plot-valid.md) | 1 | grows | late | medium |
+| [City closeness: step distances kept by run of requests](closeness-step-runs.md) | 1 | grows | late | medium |
 | [City values kept during citizen assignment](citizen-assignment-values.md) | 1 | not measured | late | medium |
 | [City-site scores kept between turns](found-value-cache.md) | 1 | shrinks | early | medium |
 | [Define lookups kept by name](define-lookup-cache.md) | 1 | not measured | const | medium |
