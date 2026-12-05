@@ -1558,6 +1558,14 @@ bool CvUnitAI::AI_isIdleWorkerCloser(const CvPlot* pPlot, int iPathTurns)
 		return false;
 	}
 
+	// The rule is about land workers, and AI_workerMove() is what starts the list afresh. A
+	// work boat asks through AI_improveBonus() too: it would be answered from the list the
+	// last land worker to decide left behind, which may be another player's.
+	if (getDomainType() != DOMAIN_LAND)
+	{
+		return false;
+	}
+
 	if (!s_bIdleWorkersKnown)
 	{
 		CvPlayerAI& kOwner = GET_PLAYER(getOwnerINLINE());
