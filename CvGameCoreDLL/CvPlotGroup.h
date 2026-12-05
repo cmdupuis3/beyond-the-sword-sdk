@@ -25,6 +25,14 @@ public:
 	void removePlot(CvPlot* pPlot);
 	void recalculatePlots();														
 
+	// The group is known to be connected, so that recalculatePlots() need not flood it: see
+	// CvPlotGroup.cpp. None of this is saved.
+	static void connectionsChanged(const CvPlot* pPlot);		// a trade connection of the plot may be about to change
+	static void connectionsChangedAround(const CvPlot* pPlot);	// the same for the plot and the plots next to it
+	static void connectionsChangedEverywhere();					// a player changes team
+	static void connectionsChangedForTeam(TeamTypes eTeam);		// war, peace, terrain or river trade, a vassal, open borders
+	void forgetConnected();
+
 	int getID() const;
 	void setID(int iID);
 
@@ -58,6 +66,16 @@ protected:
 	int* m_paiNumBonuses;
 
 	CLinkList<XYCoords> m_plots;
+
+	bool isKnownConnected(const CvPlot* pHead);
+	void noteChangedPlot(int iPlotIndex);
+	int m_iKnownEpoch;						// s_iConnectionEpoch when last found connected; -1 if not known
+	int m_iKnownTeamEpoch;					// and s_aiTeamConnectionEpoch of the owner's team
+	int m_iKnownHead;						// the plot the group was flooded from then
+	std::vector<int> m_aiChangedPlots;		// plots whose trade connections may have changed since
+	static int s_iConnectionEpoch;
+	static int s_aiTeamConnectionEpoch[MAX_TEAMS];
+	bool isKnown() const;
 };
 
 #endif

@@ -10331,6 +10331,8 @@ void CvPlayer::updateTeamType()
 
 void CvPlayer::setTeam(TeamTypes eTeam)
 {
+	CvPlotGroup::connectionsChangedEverywhere();	// see CvPlotGroup::isKnownConnected()
+
 	FAssert(eTeam != NO_TEAM);
 	FAssert(getTeam() != NO_TEAM);
 
