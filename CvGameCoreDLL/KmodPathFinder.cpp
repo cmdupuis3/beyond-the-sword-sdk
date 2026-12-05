@@ -209,6 +209,121 @@ static bool pathSeaSkips()
 #endif
 }
 
+// The stock path cost charges a step extra if it attacks the destination of the path, so the
+// cost of reaching a plot that holds an enemy defender depends on whether the path ends there.
+// The tree was dropped whenever a request's destination changed to or from such a plot: a unit
+// that weighs a number of defended targets (a transport and the enemy's coast, a stack and
+// the enemy's cities) searched from its own plot again for every one of them.
+//
+// Only the node of that plot is costed differently, and nothing in the tree comes after it:
+// the group cannot move on from a plot with an enemy defender. So the tree is kept, and the
+// node of the old destination and that of the new one are each costed again from the plots
+// next to them that the tree has moved on from (RecostDestNode()). Should such a node have
+// nodes after it (a group that may move through enemies), the tree is dropped as before.
+//
+// This is tier 2: every answer is still a cheapest path by the costs of the tree, but of
+// several equally cheap ones a tree grown for earlier destinations can give another than a
+// tree started for this one.
+//
+// PATH_ATTACK_RESETS is the off switch, a global define: set, the tree is dropped as before.
+static bool pathKeepsAttackTree()
+{
+#ifdef REPRODUCE_BTS
+	return false;
+#else
+	static int iKeeps = -1;
+	if (iKeeps == -1)
+	{
+		iKeeps = ((GC.getDefineINT("PATH_ATTACK_RESETS") != 0) ? 0 : 1);
+	}
+	return (iKeeps != 0);
+#endif
+}
+
+// false if the node cannot be costed again by itself: the tree is then to be dropped
+bool KmodPathFinder::RecostDestNode(int x, int y)
+{
+	FAStarNode* node = &GetNode(x, y);
+
+	if (!node->m_bOnStack || ((x == start_x) && (y == start_y)))
+	{
+		return true;	// nothing in the tree was costed by a step onto it
+	}
+	if (node->m_iNumChildren > 0)
+	{
+		return false;
+	}
+
+	// out of its parent's list
+	FAStarNode* old_parent = node->m_pParent;
+	if (old_parent != NULL)
+	{
+		for (int j = 0; j < old_parent->m_iNumChildren; j++)
+		{
+			if (old_parent->m_apChildren[j] == node)
+			{
+				for (j++; j < old_parent->m_iNumChildren; j++)
+				{
+					old_parent->m_apChildren[j - 1] = old_parent->m_apChildren[j];
+				}
+				old_parent->m_apChildren[j - 1] = NULL;
+				old_parent->m_iNumChildren--;
+			}
+		}
+	}
+	node->m_pParent = NULL;
+	node->m_iKnownCost = MAX_INT;
+
+	// the cheapest step onto it from a plot the tree has moved on from, the first of equals
+	FAStarNode* best_parent = NULL;
+	for (int i = 0; i < NUM_DIRECTION_TYPES; i++)
+	{
+		const CvPlot* pAdjacentPlot = plotDirection(x, y, (DirectionTypes)i);
+		if (pAdjacentPlot == NULL)
+		{
+			continue;
+		}
+		FAStarNode* from_node = &GetNode(pAdjacentPlot->getX_INLINE(), pAdjacentPlot->getY_INLINE());
+		if (!from_node->m_bOnStack || (from_node->m_eFAStarListType != FASTARLIST_CLOSED) || (from_node->m_iKnownCost >= node->m_iKnownCost))
+		{
+			continue;
+		}
+		if (!pathValid_source(from_node, settings.pGroup, settings.iFlags) || !pathValid_join(from_node, node, settings.pGroup, settings.iFlags))
+		{
+			continue;
+		}
+		const int iNewCost = from_node->m_iKnownCost + pathCost(from_node, node, 666, &settings, 0);
+		if (iNewCost < node->m_iKnownCost)
+		{
+			node->m_iKnownCost = iNewCost;
+			best_parent = from_node;
+		}
+	}
+
+	if (best_parent == NULL)
+	{
+		// no way onto it from the tree as it is: not mapped, until a search comes to it again
+		for (OpenList_t::iterator it = open_list.begin(); it != open_list.end(); ++it)
+		{
+			if (*it == node)
+			{
+				open_list.erase(it);
+				break;
+			}
+		}
+		memset((void*)node, 0, sizeof(FAStarNode));
+		return true;
+	}
+
+	FAssert(best_parent->m_iNumChildren < NUM_DIRECTION_TYPES);
+	best_parent->m_apChildren[best_parent->m_iNumChildren] = node;
+	best_parent->m_iNumChildren++;
+	node->m_pParent = best_parent;
+	pathAdd(best_parent, node, ASNC_PARENTADD_UP, &settings, 0);
+	node->m_iTotalCost = node->m_iKnownCost + node->m_iHeuristicCost;
+	return true;
+}
+
 bool KmodPathFinder::IsSeaApart(int x1, int y1, int x2, int y2) const
 {
 	if (settings.pGroup->getDomainType() != DOMAIN_SEA)
@@ -318,17 +433,44 @@ bool KmodPathFinder::GeneratePath(int x1, int y1, int x2, int y2)
 	// is dropped when the destination changes to or from such a plot, and when the term comes
 	// to apply or ceases to apply to an unchanged destination.
 	const bool bDestCost = pathCostUsesDest(settings.pGroup, GC.getMapINLINE().plotSorenINLINE(x2, y2));
+	const bool bDestMoved = ((dest_x != x2) || (dest_y != y2));
 
-	if (dest_x != x2 || dest_y != y2)
+	if (bDestMoved)
 	{
 		bRecalcHeuristics = true;
-
-		if (dest_cost || bDestCost)
-			Reset();
 	}
-	else if (dest_cost != bDestCost)
+	if ((bDestMoved && (dest_cost || bDestCost)) || (!bDestMoved && (dest_cost != bDestCost)))
 	{
-		Reset();
+		if (pathKeepsAttackTree())
+		{
+			// see pathKeepsAttackTree(): only the two plots whose cost changes are costed again.
+			// The cost functions read the destination from the settings.
+			const int iOldDestX = dest_x;
+			const int iOldDestY = dest_y;
+			bool bTreeKept = true;
+			settings.iDestX = x2;
+			settings.iDestY = y2;
+			if (dest_cost)
+			{
+				bTreeKept = RecostDestNode(iOldDestX, iOldDestY);
+			}
+			if (bTreeKept && bDestCost && bDestMoved)
+			{
+				bTreeKept = RecostDestNode(x2, y2);
+			}
+#ifdef BRIDGED_PROFILE
+			static BridgedProfileSample aKept[2] = { { "path attack tree: kept for another destination" }, { "path attack tree: dropped, the plot had plots after it" } };
+			bridgedProfileAdd(&aKept[bTreeKept ? 0 : 1], 0);
+#endif
+			if (!bTreeKept)
+			{
+				Reset();
+			}
+		}
+		else
+		{
+			Reset();
+		}
 	}
 	dest_cost = bDestCost;
 
