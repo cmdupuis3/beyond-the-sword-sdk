@@ -9,6 +9,7 @@
 
 
 #include "CvGameCoreDLL.h"
+#include "CvShadow.h"
 #include "CvMessageData.h"
 #include "CvMap.h"
 #include "CvCity.h"
@@ -1669,6 +1670,7 @@ static void stepFinderPath(const CvMap& kMap, std::vector<int>& aiPlots)
 
 void CvMap::resetPathDistance()
 {
+	SHADOW_EXE();	// see CvShadow.h
 	gDLL->getFAStarIFace()->ForceReset(&GC.getStepFinder());
 
 	// the stock game's step finder is as empty as this one now
@@ -1822,6 +1824,10 @@ int CvMap::calculatePathDistance(CvPlot *pSource, CvPlot *pDest)
 		return -1;
 	}
 
+	// see CvShadow.h: what the exe's step finder answers depends on the requests before, so
+	// a shadow decision may not ask it, and gets the distance in a straight line
+	SHADOW_EXE(stepDistance(pSource->getX_INLINE(), pSource->getY_INLINE(), pDest->getX_INLINE(), pDest->getY_INLINE()));
+
 	FAssert(!BridgedThreads::isWorkerThread());
 
 	const int iSource = plotNumINLINE(pSource->getX_INLINE(), pSource->getY_INLINE());
@@ -1923,6 +1929,7 @@ int CvMap::calculatePathDistance(CvPlot *pSource, CvPlot *pDest)
 
 bool CvMap::generateStepPath(CvPlot* pSource, CvPlot* pDest)
 {
+	SHADOW_EXE(false);	// see CvShadow.h
 	FAssert(pSource != NULL);
 	FAssert(pDest != NULL);
 	FAssert(!BridgedThreads::isWorkerThread());
@@ -2271,9 +2278,10 @@ void CvMap::setTeamIndexDirty()
 
 
 // The teams with a unit on the plot that can attack; puiReachTeams gets TEAM_REACH_WORDS words.
-unsigned long long CvMap::calculatePlotUnitTeams(const CvPlot* pPlot, unsigned long long* puiReachTeams) const
+unsigned long long CvMap::calculatePlotUnitTeams(const CvPlot* pPlot, unsigned long long* puiReachTeams, unsigned long long* puiAllTeams) const
 {
 	unsigned long long uiTeams = 0;
+	unsigned long long uiAllTeams = 0;
 	const int iRouteReach = (pPlot->isRoute() ? 1 : 0);
 	CLLNode<IDInfo>* pUnitNode = pPlot->headUnitNode();
 
@@ -2286,6 +2294,17 @@ unsigned long long CvMap::calculatePlotUnitTeams(const CvPlot* pPlot, unsigned l
 	{
 		CvUnit* pLoopUnit = ::getUnit(pUnitNode->m_data);
 		pUnitNode = pPlot->nextUnitNode(pUnitNode);
+
+		if (pLoopUnit != NULL)
+		{
+			uiAllTeams |= (1ULL << pLoopUnit->getTeam());
+
+			// to other teams such a unit can count as the barbarians' (CvUnit::getCombatOwner())
+			if (pLoopUnit->getUnitInfo().isAlwaysHostile())
+			{
+				uiAllTeams |= (1ULL << BARBARIAN_TEAM);
+			}
+		}
 
 		if ((pLoopUnit != NULL) && pLoopUnit->canAttack())
 		{
@@ -2307,6 +2326,7 @@ unsigned long long CvMap::calculatePlotUnitTeams(const CvPlot* pPlot, unsigned l
 		}
 	}
 
+	*puiAllTeams = uiAllTeams;
 	return uiTeams;
 }
 
@@ -2429,6 +2449,7 @@ void CvMap::rebuildTeamIndex() const
 	m_aiBlockOwnerTeams.assign(iNumBlocks, 0);
 	m_aiPlotUnitTeams.assign(numPlotsINLINE(), 0);
 	m_aiPlotOwnerTeams.assign(numPlotsINLINE(), 0);
+	m_aiPlotAllTeams.assign(numPlotsINLINE(), 0);
 	m_aiPlotReachTeams.assign(numPlotsINLINE() * TEAM_REACH_WORDS, 0);
 
 	for (int iI = 0; iI < numPlotsINLINE(); iI++)
@@ -2442,7 +2463,7 @@ void CvMap::rebuildTeamIndex() const
 			m_aiBlockTeamOwnedPlots[(iBlock * MAX_TEAMS) + pLoopPlot->getTeam()]++;
 		}
 
-		m_aiPlotUnitTeams[iI] = calculatePlotUnitTeams(pLoopPlot, &m_aiPlotReachTeams[iI * TEAM_REACH_WORDS]);
+		m_aiPlotUnitTeams[iI] = calculatePlotUnitTeams(pLoopPlot, &m_aiPlotReachTeams[iI * TEAM_REACH_WORDS], &m_aiPlotAllTeams[iI]);
 		m_aiBlockAllUnits[iBlock] = (unsigned short)std::min((int)MAX_UNSIGNED_SHORT, m_aiBlockAllUnits[iBlock] + pLoopPlot->getNumUnits());
 
 		CLLNode<IDInfo>* pUnitNode = pLoopPlot->headUnitNode();
@@ -2485,13 +2506,77 @@ void CvMap::rebuildTeamIndex() const
 
 
 // after the plot's owner, route or unit list has changed, or a unit on it has changed its moves
+// The index also has, for each plot, the teams of every unit on it, whether or not it can
+// attack, with the barbarians' bit for a unit that is always hostile: other teams can see
+// such a unit as the barbarians' (CvUnit::getCombatOwner()). A unit on a plot is an enemy of
+// an asking unit only if the two teams are at war, or, when the asking unit is the always
+// hostile one, if they differ (PUF_isEnemy()). So where the plot has no unit of the teams
+// that could be, "is there an enemy unit here" needs no look at each unit: see
+// CvPlot::isVisibleEnemyUnit(). While threads are at work an index that is out of date is
+// not made again; the answer is then false.
+bool CvMap::isNoUnitOfTeams(const CvPlot* pPlot, unsigned long long uiTeams) const
+{
+	if (m_bTeamIndexDirty)
+	{
+		if (BridgedThreads::isBurstUnderWay())
+		{
+			return false;
+		}
+		rebuildTeamIndex();
+	}
+
+	return ((m_aiPlotAllTeams[plotNumINLINE(pPlot->getX_INLINE(), pPlot->getY_INLINE())] & uiTeams) == 0);
+}
+
+
+// For the unit AI's searches that look at every plot within some range of a unit and want
+// very few of them. The plots of the square from -iRange to iRange around the plot are gone
+// through in the order those searches use (plotXY(), by column and then by row), and only
+// these are given: a plot owned by one of uiOwnerTeams; a plot with a unit of one of
+// uiUnitTeams (see isNoUnitOfTeams()); with bCities, a plot with a city. false if the index
+// is out of date while threads are at work: nothing is given then.
+bool CvMap::getRangePlots(int iX, int iY, int iRange, unsigned long long uiOwnerTeams, unsigned long long uiUnitTeams, bool bCities, std::vector<CvPlot*>& apPlots) const
+{
+	apPlots.clear();
+
+	if (m_bTeamIndexDirty)
+	{
+		if (BridgedThreads::isBurstUnderWay())
+		{
+			return false;
+		}
+		rebuildTeamIndex();
+	}
+
+	for (int iDX = -iRange; iDX <= iRange; iDX++)
+	{
+		for (int iDY = -iRange; iDY <= iRange; iDY++)
+		{
+			CvPlot* pLoopPlot = plotXY(iX, iY, iDX, iDY);
+
+			if (pLoopPlot != NULL)
+			{
+				const int iPlot = (int)(pLoopPlot - m_pMapPlots);
+
+				if (((m_aiPlotOwnerTeams[iPlot] & uiOwnerTeams) != 0) || ((m_aiPlotAllTeams[iPlot] & uiUnitTeams) != 0) || (bCities && pLoopPlot->isCity()))
+				{
+					apPlots.push_back(pLoopPlot);
+				}
+			}
+		}
+	}
+
+	return true;
+}
+
+
 void CvMap::updatePlotTeams(const CvPlot* pPlot)
 {
 	if (!m_bTeamIndexDirty)
 	{
 		const int iPlot = plotNumINLINE(pPlot->getX_INLINE(), pPlot->getY_INLINE());
 
-		m_aiPlotUnitTeams[iPlot] = calculatePlotUnitTeams(pPlot, &m_aiPlotReachTeams[iPlot * TEAM_REACH_WORDS]);
+		m_aiPlotUnitTeams[iPlot] = calculatePlotUnitTeams(pPlot, &m_aiPlotReachTeams[iPlot * TEAM_REACH_WORDS], &m_aiPlotAllTeams[iPlot]);
 		m_aiPlotOwnerTeams[iPlot] = (pPlot->isOwned() ? (1ULL << pPlot->getTeam()) : 0);
 	}
 }

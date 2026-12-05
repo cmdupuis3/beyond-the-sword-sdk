@@ -1,6 +1,7 @@
 // unit.cpp
 
 #include "CvGameCoreDLL.h"
+#include "CvShadow.h"
 #include "CvUnit.h"
 #include "CvArea.h"
 #include "CvPlot.h"
@@ -468,6 +469,7 @@ void CvUnit::convert(CvUnit* pUnit)
 
 void CvUnit::kill(bool bDelay, PlayerTypes ePlayer)
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	PROFILE_FUNC();
 	
 	CLLNode<IDInfo>* pUnitNode;
@@ -2021,6 +2023,7 @@ bool CvUnit::canDoCommand(CommandTypes eCommand, int iData1, int iData2, bool bT
 
 void CvUnit::doCommand(CommandTypes eCommand, int iData1, int iData2)
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	CvUnit* pUnit;
 	bool bCycle;
 
@@ -2942,6 +2945,7 @@ bool CvUnit::canScrap() const
 
 void CvUnit::scrap()
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	if (!canScrap())
 	{
 		return;
@@ -3191,6 +3195,7 @@ bool CvUnit::canLoad(const CvPlot* pPlot) const
 
 void CvUnit::load()
 {
+	SHADOW_EFFECT(SHADOW_GROUP);	// see CvShadow.h
 	CLLNode<IDInfo>* pUnitNode;
 	CvUnit* pLoopUnit;
 	CvPlot* pPlot;
@@ -3273,6 +3278,7 @@ bool CvUnit::canUnload() const
 
 void CvUnit::unload()
 {
+	SHADOW_EFFECT(SHADOW_GROUP);	// see CvShadow.h
 	if (!canUnload())
 	{
 		return;
@@ -3295,6 +3301,7 @@ bool CvUnit::canUnloadAll() const
 
 void CvUnit::unloadAll()
 {
+	SHADOW_EFFECT(SHADOW_GROUP);	// see CvShadow.h
 	if (!canUnloadAll())
 	{
 		return;
@@ -3681,6 +3688,7 @@ bool CvUnit::canAirliftAt(const CvPlot* pPlot, int iX, int iY) const
 
 bool CvUnit::airlift(int iX, int iY)
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	CvCity* pCity;
 	CvCity* pTargetCity;
 	CvPlot* pTargetPlot;
@@ -3803,6 +3811,7 @@ bool CvUnit::canNukeAt(const CvPlot* pPlot, int iX, int iY) const
 
 bool CvUnit::nuke(int iX, int iY)
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	CvPlot* pPlot;
 	CvWString szBuffer;
 	bool abTeamsAffected[MAX_TEAMS];
@@ -4022,6 +4031,7 @@ bool CvUnit::canReconAt(const CvPlot* pPlot, int iX, int iY) const
 
 bool CvUnit::recon(int iX, int iY)
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	CvPlot* pPlot;
 
 	if (!canReconAt(plot(), iX, iY))
@@ -4121,6 +4131,7 @@ bool CvUnit::canParadropAt(const CvPlot* pPlot, int iX, int iY) const
 
 bool CvUnit::paradrop(int iX, int iY)
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	if (!canParadropAt(plot(), iX, iY))
 	{
 		return false;
@@ -4236,6 +4247,7 @@ bool CvUnit::canAirBombAt(const CvPlot* pPlot, int iX, int iY) const
 
 bool CvUnit::airBomb(int iX, int iY)
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	CvCity* pCity;
 	CvPlot* pPlot;
 	CvWString szBuffer;
@@ -4398,6 +4410,7 @@ bool CvUnit::canBombard(const CvPlot* pPlot) const
 
 bool CvUnit::bombard()
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	CvPlot* pPlot = plot();
 	if (!canBombard(pPlot))
 	{
@@ -4502,6 +4515,7 @@ bool CvUnit::canPillage(const CvPlot* pPlot) const
 
 bool CvUnit::pillage()
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	CvWString szBuffer;
 	int iPillageGold;
 	long lPillageGold;
@@ -4653,6 +4667,7 @@ bool CvUnit::canPlunder(const CvPlot* pPlot, bool bTestVisible) const
 
 bool CvUnit::plunder()
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	CvPlot* pPlot = plot();
 
 	if (!canPlunder(pPlot))
@@ -4806,6 +4821,7 @@ bool CvUnit::canSabotage(const CvPlot* pPlot, bool bTestVisible) const
 
 bool CvUnit::sabotage()
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	CvCity* pNearestCity;
 	CvPlot* pPlot;
 	CvWString szBuffer;
@@ -4999,6 +5015,7 @@ bool CvUnit::canDestroy(const CvPlot* pPlot, bool bTestVisible) const
 
 bool CvUnit::destroy()
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	CvCity* pCity;
 	CvWString szBuffer;
 	bool bCaught;
@@ -5156,6 +5173,7 @@ bool CvUnit::canStealPlans(const CvPlot* pPlot, bool bTestVisible) const
 
 bool CvUnit::stealPlans()
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	CvCity* pCity;
 	CvWString szBuffer;
 	bool bCaught;
@@ -5232,6 +5250,7 @@ bool CvUnit::canFound(const CvPlot* pPlot, bool bTestVisible) const
 
 bool CvUnit::found()
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	if (!canFound(plot()))
 	{
 		return false;
@@ -5322,6 +5341,7 @@ bool CvUnit::canSpread(const CvPlot* pPlot, ReligionTypes eReligion, bool bTestV
 
 bool CvUnit::spread(ReligionTypes eReligion)
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	CvCity* pCity;
 	CvWString szBuffer;
 	int iSpreadProb;
@@ -5573,6 +5593,7 @@ bool CvUnit::canJoin(const CvPlot* pPlot, SpecialistTypes eSpecialist) const
 
 bool CvUnit::join(SpecialistTypes eSpecialist)
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	CvCity* pCity;
 
 	if (!canJoin(plot(), eSpecialist))
@@ -5648,6 +5669,7 @@ bool CvUnit::canConstruct(const CvPlot* pPlot, BuildingTypes eBuilding, bool bTe
 
 bool CvUnit::construct(BuildingTypes eBuilding)
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	CvCity* pCity;
 
 	if (!canConstruct(plot(), eBuilding))
@@ -5726,6 +5748,7 @@ bool CvUnit::canDiscover(const CvPlot* pPlot) const
 
 bool CvUnit::discover()
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	TechTypes eDiscoveryTech;
 
 	if (!canDiscover(plot()))
@@ -5822,6 +5845,7 @@ bool CvUnit::canHurry(const CvPlot* pPlot, bool bTestVisible) const
 
 bool CvUnit::hurry()
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	CvCity* pCity;
 
 	if (!canHurry(plot()))
@@ -5908,6 +5932,7 @@ bool CvUnit::canTrade(const CvPlot* pPlot, bool bTestVisible) const
 
 bool CvUnit::trade()
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	if (!canTrade(plot()))
 	{
 		return false;
@@ -5969,6 +5994,7 @@ bool CvUnit::canGreatWork(const CvPlot* pPlot) const
 
 bool CvUnit::greatWork()
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	if (!canGreatWork(plot()))
 	{
 		return false;
@@ -6055,6 +6081,7 @@ bool CvUnit::canInfiltrate(const CvPlot* pPlot, bool bTestVisible) const
 
 bool CvUnit::infiltrate()
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	if (!canInfiltrate(plot()))
 	{
 		return false;
@@ -6138,6 +6165,7 @@ bool CvUnit::canEspionage(const CvPlot* pPlot, bool bTestVisible) const
 
 bool CvUnit::espionage(EspionageMissionTypes eMission, int iData)
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	if (!canEspionage(plot()))
 	{
 		return false;
@@ -6336,6 +6364,7 @@ bool CvUnit::canGoldenAge(const CvPlot* pPlot, bool bTestVisible) const
 
 bool CvUnit::goldenAge()
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	if (!canGoldenAge(plot()))
 	{
 		return false;
@@ -6381,6 +6410,7 @@ bool CvUnit::canBuild(const CvPlot* pPlot, BuildTypes eBuild, bool bTestVisible)
 // Returns true if build finished...
 bool CvUnit::build(BuildTypes eBuild)
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	bool bFinished;
 
 	FAssertMsg(eBuild < GC.getNumBuildInfos(), "Invalid Build");
@@ -6511,6 +6541,7 @@ bool CvUnit::canPromote(PromotionTypes ePromotion, int iLeaderUnitId) const
 
 void CvUnit::promote(PromotionTypes ePromotion, int iLeaderUnitId)
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	if (!canPromote(ePromotion, iLeaderUnitId))
 	{
 		return;
@@ -6559,6 +6590,7 @@ void CvUnit::promote(PromotionTypes ePromotion, int iLeaderUnitId)
 
 bool CvUnit::lead(int iUnitId)
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	if (!canLead(plot(), iUnitId))
 	{
 		return false;
@@ -7179,6 +7211,7 @@ CvCity* CvUnit::getUpgradeCity(UnitTypes eUnit, bool bSearch, int* iSearchValue)
 
 void CvUnit::upgrade(UnitTypes eUnit)
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	CvUnit* pUpgradeUnit;
 
 	if (!canUpgrade(eUnit))
@@ -9125,6 +9158,7 @@ bool CvUnit::canJoinGroup(const CvPlot* pPlot, CvSelectionGroup* pSelectionGroup
 
 void CvUnit::joinGroup(CvSelectionGroup* pSelectionGroup, bool bRemoveSelected, bool bRejoin)
 {
+	SHADOW_EFFECT(SHADOW_GROUP);	// see CvShadow.h
 	CvSelectionGroup* pOldSelectionGroup;
 	CvSelectionGroup* pNewSelectionGroup;
 	CvPlot* pPlot;
@@ -9277,6 +9311,7 @@ int CvUnit::getY() const
 
 void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool bCheckPlotVisible)
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	CLLNode<IDInfo>* pUnitNode;
 	CvCity* pOldCity;
 	CvCity* pNewCity;
@@ -9812,6 +9847,7 @@ CvPlot* CvUnit::getReconPlot() const
 
 void CvUnit::setReconPlot(CvPlot* pNewValue)
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	CvPlot* pOldPlot;
 
 	pOldPlot = getReconPlot();
@@ -9862,6 +9898,7 @@ int CvUnit::getDamage() const
 
 void CvUnit::setDamage(int iNewValue, PlayerTypes ePlayer, bool bNotifyEntity)
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	int iOldValue;
 
 	iOldValue = getDamage();
@@ -9899,6 +9936,7 @@ void CvUnit::setDamage(int iNewValue, PlayerTypes ePlayer, bool bNotifyEntity)
 
 void CvUnit::changeDamage(int iChange, PlayerTypes ePlayer) 
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	setDamage((getDamage() + iChange), ePlayer);
 }
 
@@ -9911,6 +9949,7 @@ int CvUnit::getMoves() const
 
 void CvUnit::setMoves(int iNewValue)
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	CvPlot* pPlot;
 
 	if (getMoves() != iNewValue)
@@ -9946,12 +9985,14 @@ void CvUnit::setMoves(int iNewValue)
 
 void CvUnit::changeMoves(int iChange)														
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	setMoves(getMoves() + iChange);
 }
 
 
 void CvUnit::finishMoves()																			
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	setMoves(maxMoves());
 }
 
@@ -9963,6 +10004,7 @@ int CvUnit::getExperience() const
 
 void CvUnit::setExperience(int iNewValue, int iMax)
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	if ((getExperience() != iNewValue) && (getExperience() < ((iMax == -1) ? MAX_INT : iMax)))
 	{
 		m_iExperience = std::min(((iMax == -1) ? MAX_INT : iMax), iNewValue);
@@ -9977,6 +10019,7 @@ void CvUnit::setExperience(int iNewValue, int iMax)
 
 void CvUnit::changeExperience(int iChange, int iMax, bool bFromCombat, bool bInBorders, bool bUpdateGlobal)
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	int iUnitExperience = iChange;
 
 	if (bFromCombat)
@@ -10013,6 +10056,7 @@ int CvUnit::getLevel() const
 
 void CvUnit::setLevel(int iNewValue)
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	if (getLevel() != iNewValue)
 	{
 		m_iLevel = iNewValue;
@@ -10137,6 +10181,7 @@ int CvUnit::getFortifyTurns() const
 
 void CvUnit::setFortifyTurns(int iNewValue)
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	iNewValue = range(iNewValue, 0, GC.getDefineINT("MAX_FORTIFY_TURNS"));
 
 	if (iNewValue != getFortifyTurns())
@@ -10683,6 +10728,7 @@ int CvUnit::getImmobileTimer() const
 
 void CvUnit::setImmobileTimer(int iNewValue)
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	if (iNewValue != getImmobileTimer())
 	{
 		m_iImmobileTimer = iNewValue;
@@ -10707,6 +10753,7 @@ bool CvUnit::isMadeAttack() const
 
 void CvUnit::setMadeAttack(bool bNewValue)
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	m_bMadeAttack = bNewValue;
 }
 
@@ -10719,6 +10766,7 @@ bool CvUnit::isMadeInterception() const
 
 void CvUnit::setMadeInterception(bool bNewValue)
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	m_bMadeInterception = bNewValue;
 }
 
@@ -10807,6 +10855,7 @@ bool CvUnit::isBlockading() const
 
 void CvUnit::setBlockading(bool bNewValue)
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	if (bNewValue != isBlockading())
 	{
 		m_bBlockading = bNewValue;
@@ -11041,6 +11090,7 @@ bool CvUnit::isCargo() const
 
 void CvUnit::setTransportUnit(CvUnit* pTransportUnit)
 {
+	SHADOW_EFFECT(SHADOW_GROUP);	// see CvShadow.h
 	CvUnit* pOldTransportUnit;
 
 	pOldTransportUnit = getTransportUnit();
@@ -11428,6 +11478,7 @@ bool CvUnit::isHasPromotion(PromotionTypes eIndex) const
 
 void CvUnit::setHasPromotion(PromotionTypes eIndex, bool bNewValue)
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	int iChange;
 	int iI;
 
@@ -12119,6 +12170,7 @@ bool CvUnit::canAirStrike(const CvPlot* pPlot) const
 
 bool CvUnit::airStrike(CvPlot* pPlot)
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	if (!canAirStrike(pPlot))
 	{
 		return false;
@@ -12232,6 +12284,7 @@ bool CvUnit::canRangeStrikeAt(const CvPlot* pPlot, int iX, int iY) const
 
 bool CvUnit::rangeStrike(int iX, int iY)
 {
+	SHADOW_EFFECT_VALUE(SHADOW_ACTION, false);	// see CvShadow.h
 	CvUnit* pDefender;
 	CvWString szBuffer;
 	int iUnitDamage;

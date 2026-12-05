@@ -1,6 +1,7 @@
 // unitAI.cpp
 
 #include "CvGameCoreDLL.h"
+#include "CvShadow.h"
 #include "CvUnitAI.h"
 #include "CvMap.h"
 #include "CvArea.h"
@@ -1144,6 +1145,7 @@ UnitAITypes CvUnitAI::AI_getUnitAIType() const
 // XXX make sure this gets called...
 void CvUnitAI::AI_setUnitAIType(UnitAITypes eNewValue)
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	FAssertMsg(eNewValue != NO_UNITAI, "NewValue is not assigned a valid value");
 
 	if (AI_getUnitAIType() != eNewValue)
@@ -1450,6 +1452,83 @@ static bool pathValueBounds()
 	}
 
 	return (iOff == 0);
+#endif
+}
+
+// RANGE_SCAN_STOCK is a global define. Set, the searches below that look at every plot within
+// range of the unit do so, as the stock code does. Otherwise they are given only the plots
+// that can pass their first tests, in the same order (CvMap::getRangePlots()), and
+// AI_carrierSeaTransport() adds up what is in air range of a plot from sums kept by row.
+// With the define set, a profile build also counts whether each plot that passes those
+// tests was among the plots the map would have given, and whether the carrier's sums agree
+// (the rows "range scan check: ...").
+static bool isRangeScanStock()
+{
+	static int iStock = -1;
+	if (iStock == -1)
+	{
+		iStock = ((GC.getDefineINT("RANGE_SCAN_STOCK") != 0) ? 1 : 0);
+	}
+	return (iStock != 0);
+}
+
+#ifdef BRIDGED_PROFILE
+static std::vector<const CvPlot*> s_apRangeScanGiven;
+static bool s_bRangeScanGiven = false;
+#endif
+
+// The plots a search within iRange of the unit has to look at: those owned by one of
+// uiOwnerTeams and, with bEnemiesOrCities, those with a city or with a unit that could be
+// the unit's enemy (of a team at war with its team; of any other team if the unit is always
+// hostile).
+static void rangeScanPlots(const CvUnit* pUnit, int iRange, unsigned long long uiOwnerTeams, bool bEnemiesOrCities, std::vector<CvPlot*>& apPlots)
+{
+	const unsigned long long uiUnitTeams = (!bEnemiesOrCities ? 0 :
+		(pUnit->getUnitInfo().isAlwaysHostile() ? ~(1ULL << pUnit->getTeam()) : GET_TEAM(pUnit->getTeam()).getEnemyTeams()));
+
+	if (!isRangeScanStock())
+	{
+		if (GC.getMapINLINE().getRangePlots(pUnit->getX_INLINE(), pUnit->getY_INLINE(), iRange, uiOwnerTeams, uiUnitTeams, bEnemiesOrCities, apPlots))
+		{
+			return;
+		}
+	}
+#ifdef BRIDGED_PROFILE
+	else
+	{
+		s_bRangeScanGiven = GC.getMapINLINE().getRangePlots(pUnit->getX_INLINE(), pUnit->getY_INLINE(), iRange, uiOwnerTeams, uiUnitTeams, bEnemiesOrCities, apPlots);
+		s_apRangeScanGiven.assign(apPlots.begin(), apPlots.end());
+		std::sort(s_apRangeScanGiven.begin(), s_apRangeScanGiven.end());
+	}
+#endif
+
+	apPlots.clear();
+
+	for (int iDX = -iRange; iDX <= iRange; iDX++)
+	{
+		for (int iDY = -iRange; iDY <= iRange; iDY++)
+		{
+			CvPlot* pLoopPlot = plotXY(pUnit->getX_INLINE(), pUnit->getY_INLINE(), iDX, iDY);
+
+			if (pLoopPlot != NULL)
+			{
+				apPlots.push_back(pLoopPlot);
+			}
+		}
+	}
+}
+
+// a plot has passed a search's first tests: with RANGE_SCAN_STOCK in a profile build, was it given
+static inline void rangeScanCheck(const CvPlot* pPlot)
+{
+#ifdef BRIDGED_PROFILE
+	if (isRangeScanStock() && s_bRangeScanGiven)
+	{
+		static BridgedProfileSample aCheck[2] = { { "range scan check: plot was among those given" }, { "range scan check: PLOT WAS NOT GIVEN" } };
+		bridgedProfileAdd(&aCheck[std::binary_search(s_apRangeScanGiven.begin(), s_apRangeScanGiven.end(), pPlot) ? 0 : 1], 0, 1);
+	}
+#else
+	(void)pPlot;
 #endif
 }
 
@@ -11725,11 +11804,16 @@ bool CvUnitAI::AI_attackBestFirst(int iRange, int iOddsThreshold, int iMinStack,
 	const int iMaxStepsPerTurn = AI_maxStepsPerTurn();
 	std::vector<BoundedTarget> aTargets;
 
-	for (int iDX = -(iSearchRange); iDX <= iSearchRange; iDX++)
+	// Every target is a city or has an enemy unit on it, so only plots with a city or with a
+	// unit of a team that could be an enemy are looked at: see isRangeScanStock().
+	std::vector<CvPlot*> apScanPlots;
+	rangeScanPlots(this, iSearchRange, 0, true, apScanPlots);
+
+	for (size_t iScan = 0; iScan < apScanPlots.size(); iScan++)
 	{
-		for (int iDY = -(iSearchRange); iDY <= iSearchRange; iDY++)
+		// (a block that was the loop over iDY)
 		{
-			CvPlot* pLoopPlot = plotXY(getX_INLINE(), getY_INLINE(), iDX, iDY);
+			CvPlot* pLoopPlot = apScanPlots[iScan];
 
 			if ((pLoopPlot == NULL) || atPlot(pLoopPlot) || !AI_plotValid(pLoopPlot))
 			{
@@ -11758,6 +11842,8 @@ bool CvUnitAI::AI_attackBestFirst(int iRange, int iOddsThreshold, int iMinStack,
 					continue;
 				}
 			}
+
+			rangeScanCheck(pLoopPlot);
 
 			// the path would have to take no more than iRange turns
 			if (AI_minPathTurns(pLoopPlot, iMaxStepsPerTurn) > iRange)
@@ -12606,7 +12692,6 @@ bool CvUnitAI::AI_pillageRange(int iRange, int iBonusValueThreshold)
 	int iPathTurns;
 	int iValue;
 	int iBestValue;
-	int iDX, iDY;
 
 	iSearchRange = AI_searchRange(iRange);
 
@@ -12619,11 +12704,32 @@ bool CvUnitAI::AI_pillageRange(int iRange, int iBonusValueThreshold)
 	const int iMaxStepsPerTurn = (bBounds ? AI_maxStepsPerTurn() : 1);
 	std::vector<BoundedTarget> aTargets;
 
-	for (iDX = -(iSearchRange); iDX <= iSearchRange; iDX++)
+	// Every target is a plot potentialWarAction() accepts: one owned by a team this unit is
+	// at war with or its team has a war plan against (any team, for a unit that is always
+	// hostile). Only such plots are looked at: see isRangeScanStock().
+	unsigned long long uiWarActionTeams = 0;
+	if (m_pUnitInfo->isAlwaysHostile())
 	{
-		for (iDY = -(iSearchRange); iDY <= iSearchRange; iDY++)
+		uiWarActionTeams = ~0ULL;
+	}
+	else
+	{
+		for (int iTeam = 0; iTeam < MAX_TEAMS; iTeam++)
 		{
-			pLoopPlot = plotXY(getX_INLINE(), getY_INLINE(), iDX, iDY);
+			if (atWar(getTeam(), (TeamTypes)iTeam) || (GET_TEAM(getTeam()).AI_getWarPlan((TeamTypes)iTeam) != NO_WARPLAN))
+			{
+				uiWarActionTeams |= (1ULL << iTeam);
+			}
+		}
+	}
+	std::vector<CvPlot*> apScanPlots;
+	rangeScanPlots(this, iSearchRange, uiWarActionTeams, false, apScanPlots);
+
+	for (size_t iScan = 0; iScan < apScanPlots.size(); iScan++)
+	{
+		// (a block that was the loop over iDY)
+		{
+			pLoopPlot = apScanPlots[iScan];
 
 			if (pLoopPlot != NULL)
 			{
@@ -12631,6 +12737,7 @@ bool CvUnitAI::AI_pillageRange(int iRange, int iBonusValueThreshold)
 				{
 					if (potentialWarAction(pLoopPlot))
 					{
+						rangeScanCheck(pLoopPlot);
                         CvCity * pWorkingCity = pLoopPlot->getWorkingCity();
 
                         if (pWorkingCity != NULL)
@@ -13867,6 +13974,73 @@ bool CvUnitAI::AI_carrierSeaTransport()
 	pBestPlot = NULL;
 	pBestCarrierPlot = NULL;
 
+	// A carrier plot's value is the number of cities and improvements in air range of it
+	// where the unit could act in war. The stock loop counts them plot by plot for every
+	// carrier plot. What each plot adds is the same whichever carrier plot asks, so it is
+	// worked out once for every plot and kept as running sums along each row; a carrier
+	// plot's count is then one difference for each row in range. In a row iDY away the plots
+	// in range are those up to aiAirReach[abs(iDY)] to either side (plotDistance()).
+	// See isRangeScanStock(). Not done where the range is so large that the square of plots
+	// would meet itself round the map.
+	const CvMap& kMap = GC.getMapINLINE();
+	const int iGridWidth = kMap.getGridWidthINLINE();
+	const int iGridHeight = kMap.getGridHeightINLINE();
+	const bool bAirFits = ((((2 * iMaxAirRange) + 1) <= iGridWidth) && (((2 * iMaxAirRange) + 1) <= iGridHeight));
+	bool bAirSums = (bAirFits && !isRangeScanStock());
+#ifdef BRIDGED_PROFILE
+	const bool bAirCheck = (bAirFits && isRangeScanStock());
+#else
+	const bool bAirCheck = false;
+#endif
+	std::vector<int> aiAirRowSums;
+	std::vector<int> aiAirReach;
+
+	if (bAirSums || bAirCheck)
+	{
+		aiAirRowSums.resize(iGridHeight * (iGridWidth + 1));
+
+		for (int iY = 0; iY < iGridHeight; iY++)
+		{
+			int* piRow = &aiAirRowSums[iY * (iGridWidth + 1)];
+			int iSum = 0;
+
+			piRow[0] = 0;
+
+			for (int iX = 0; iX < iGridWidth; iX++)
+			{
+				const CvPlot* pAirPlot = kMap.plotSorenINLINE(iX, iY);
+
+				if (!(pAirPlot->isBarbarian()) && potentialWarAction(pAirPlot))
+				{
+					if (pAirPlot->isCity())
+					{
+						iSum++;
+					}
+
+					if (pAirPlot->getImprovementType() != NO_IMPROVEMENT)
+					{
+						iSum++;
+					}
+				}
+
+				piRow[iX + 1] = iSum;
+			}
+		}
+
+		aiAirReach.assign(iMaxAirRange + 1, -1);
+
+		for (int iAcross = 0; iAcross <= iMaxAirRange; iAcross++)
+		{
+			for (int iAlong = 0; iAlong <= iMaxAirRange; iAlong++)
+			{
+				if ((std::max(iAlong, iAcross) + (std::min(iAlong, iAcross) / 2)) <= iMaxAirRange)
+				{
+					aiAirReach[iAcross] = iAlong;
+				}
+			}
+		}
+	}
+
 	for (iI = 0; iI < GC.getMapINLINE().numPlotsINLINE(); iI++)
 	{
 		pLoopPlot = GC.getMapINLINE().plotByIndexINLINE(iI);
@@ -13876,7 +14050,66 @@ bool CvUnitAI::AI_carrierSeaTransport()
 			if (pLoopPlot->isAdjacentToLand())
 			{
 				iValue = 0;
+				int iSumValue = 0;
 
+				if (bAirSums || bAirCheck)
+				{
+					for (iDY = -(iMaxAirRange); iDY <= iMaxAirRange; iDY++)
+					{
+						int iRowY = pLoopPlot->getY_INLINE() + iDY;
+
+						if (kMap.isWrapYINLINE())
+						{
+							iRowY += ((iRowY < 0) ? iGridHeight : ((iRowY >= iGridHeight) ? -iGridHeight : 0));
+						}
+						else if ((iRowY < 0) || (iRowY >= iGridHeight))
+						{
+							continue;
+						}
+
+						const int* piRow = &aiAirRowSums[iRowY * (iGridWidth + 1)];
+						const int iReach = aiAirReach[abs(iDY)];
+						int iFromX = pLoopPlot->getX_INLINE() - iReach;
+						int iToX = pLoopPlot->getX_INLINE() + iReach;
+
+						if (iReach < 0)
+						{
+							continue;
+						}
+
+						if (kMap.isWrapXINLINE())
+						{
+							if (iFromX < 0)
+							{
+								iSumValue += (piRow[iGridWidth] - piRow[iFromX + iGridWidth]) + piRow[iToX + 1];
+							}
+							else if (iToX >= iGridWidth)
+							{
+								iSumValue += (piRow[iGridWidth] - piRow[iFromX]) + piRow[iToX - iGridWidth + 1];
+							}
+							else
+							{
+								iSumValue += piRow[iToX + 1] - piRow[iFromX];
+							}
+						}
+						else
+						{
+							iFromX = std::max(iFromX, 0);
+							iToX = std::min(iToX, iGridWidth - 1);
+
+							if (iFromX <= iToX)
+							{
+								iSumValue += piRow[iToX + 1] - piRow[iFromX];
+							}
+						}
+					}
+				}
+
+				if (bAirSums)
+				{
+					iValue = iSumValue;
+				}
+				else
 				for (iDX = -(iMaxAirRange); iDX <= iMaxAirRange; iDX++)
 				{
 					for (iDY = -(iMaxAirRange); iDY <= iMaxAirRange; iDY++)
@@ -13906,6 +14139,14 @@ bool CvUnitAI::AI_carrierSeaTransport()
 						}
 					}
 				}
+
+#ifdef BRIDGED_PROFILE
+				if (bAirCheck)
+				{
+					static BridgedProfileSample aCheck[2] = { { "range scan check: carrier count is the same" }, { "range scan check: CARRIER COUNT DIFFERS" } };
+					bridgedProfileAdd(&aCheck[(iSumValue == iValue) ? 0 : 1], 0, 1);
+				}
+#endif
 
 				if (iValue > 0)
 				{

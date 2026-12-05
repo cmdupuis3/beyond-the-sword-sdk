@@ -1,6 +1,7 @@
 // cityAI.cpp
 
 #include "CvGameCoreDLL.h"
+#include "CvShadow.h"
 #include "CvGlobals.h"
 #include "CvGameCoreUtils.h"
 #include "CvInfoTables.h"
@@ -4722,6 +4723,9 @@ int CvCityAI::AI_neededFloatingDefenders()
 {
 	if (m_iNeededFloatingDefendersCacheTurn != GC.getGame().getGameTurn())
 	{
+		SHADOW_CACHE(8);	// see CvShadow.h
+		SHADOW_KEEP(m_iNeededFloatingDefenders);
+		SHADOW_KEEP(m_iNeededFloatingDefendersCacheTurn);
 		AI_updateNeededFloatingDefenders();
 	}
 	return m_iNeededFloatingDefenders;	
@@ -9718,6 +9722,10 @@ int CvCityAI::AI_playerCloseness(PlayerTypes eIndex, int iMaxDistance)
 	if ((m_iCachePlayerClosenessTurn != GC.getGame().getGameTurn())
 		|| (m_iCachePlayerClosenessDistance != iMaxDistance))
 	{
+		SHADOW_CACHE(9);	// see CvShadow.h
+		SHADOW_KEEP(m_iCachePlayerClosenessTurn);
+		SHADOW_KEEP(m_iCachePlayerClosenessDistance);
+		SHADOW_KEEP_ARRAY(m_aiPlayerCloseness, MAX_PLAYERS);
 		AI_cachePlayerCloseness(iMaxDistance);
 	}
 	
@@ -9898,6 +9906,7 @@ int CvCityAI::AI_getWorkersNeeded()
 
 void CvCityAI::AI_changeWorkersHave(int iChange)
 {
+	SHADOW_EFFECT(SHADOW_PLAYER);	// see CvShadow.h
 	m_iWorkersHave += iChange;
 	//FAssert(m_iWorkersHave >= 0);
 	m_iWorkersHave = std::max(0, m_iWorkersHave);
