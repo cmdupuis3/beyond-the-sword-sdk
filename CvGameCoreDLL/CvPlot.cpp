@@ -1317,6 +1317,41 @@ bool CvPlot::isCoastalLand(int iMinWaterSize) const
 		return false;
 	}
 
+	// Some water plot beside this one is in an area of iMinWaterSize tiles or more: so is the
+	// largest such area, whose size the map keeps (CvMap::getCoastWaterTiles()).
+	const CvMap& kMap = GC.getMapINLINE();
+	const int* piCoastWaterTiles = kMap.getCoastWaterTiles();
+	if (piCoastWaterTiles != NULL)
+	{
+		const int iTiles = piCoastWaterTiles[kMap.plotNumINLINE(getX_INLINE(), getY_INLINE())];
+		const bool bCoastal = ((iTiles != CvMap::COAST_NO_WATER) && (iTiles >= iMinWaterSize));
+#ifdef BRIDGED_PROFILE
+		// COASTAL_LAND_VERIFY, a global define for profile builds: the neighbours are looked
+		// at as well, and the answers that differ are counted in the profile.
+		static int iVerify = -1;
+		if (iVerify == -1)
+		{
+			iVerify = (GC.getDefineINT("COASTAL_LAND_VERIFY") != 0) ? 1 : 0;
+		}
+		if (iVerify != 0)
+		{
+			static BridgedProfileSample aSamples[2] = { { "coastal land verify: answers checked" }, { "coastal land verify: KEPT ANSWER DIFFERS" } };
+			bool bStock = false;
+			for (iI = 0; iI < NUM_DIRECTION_TYPES; ++iI)
+			{
+				pAdjacentPlot = plotDirection(getX_INLINE(), getY_INLINE(), ((DirectionTypes)iI));
+				if ((pAdjacentPlot != NULL) && pAdjacentPlot->isWater() && (pAdjacentPlot->area()->getNumTiles() >= iMinWaterSize))
+				{
+					bStock = true;
+					break;
+				}
+			}
+			bridgedProfileAdd(&aSamples[(bStock == bCoastal) ? 0 : 1], 0);
+		}
+#endif
+		return bCoastal;
+	}
+
 	for (iI = 0; iI < NUM_DIRECTION_TYPES; ++iI)
 	{
 		pAdjacentPlot = plotDirection(getX_INLINE(), getY_INLINE(), ((DirectionTypes)iI));
@@ -4011,6 +4046,7 @@ void CvPlot::setArea(int iNewValue)
 
 		m_iArea = iNewValue;
 		GC.getMapINLINE().stepDistancesChanged();	// see CvMap::calculatePathDistance()
+		GC.getMapINLINE().setCoastDirty();			// see CvMap::getCoastWaterTiles()
 		invalidateLandTargets();	// see CvTeamAI::AI_calculateAdjacentLandPlots()
 		m_pPlotArea = NULL;
 		GC.getMapINLINE().setAreaPlotsDirty();
@@ -4910,6 +4946,7 @@ void CvPlot::setPlotType(PlotTypes eNewValue, bool bRecalculate, bool bRebuildGr
 
 		m_ePlotType = eNewValue;
 		GC.getMapINLINE().stepDistancesChanged();	// see CvMap::calculatePathDistance()
+		GC.getMapINLINE().setCoastDirty();			// see CvMap::getCoastWaterTiles()
 		invalidateLandTargets();	// see CvTeamAI::AI_calculateAdjacentLandPlots()
 		GC.getMapINLINE().setFoundValuesAllDirty();	// see CvPlayerAI::AI_refreshFoundValues()
 
