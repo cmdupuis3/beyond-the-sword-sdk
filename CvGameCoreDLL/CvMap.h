@@ -290,6 +290,10 @@ public:
 
 	// Which teams have attacking units or territory where: see the team index in CvMap.cpp
 	bool isTeamAttackerNear(const CvPlot* pPlot, int iRange, unsigned long long uiTeams, bool bTestMoves) const;
+	// True if no unit of any of these teams is on the plot. False says nothing.
+	bool isNoUnitOfTeams(const CvPlot* pPlot, unsigned long long uiTeams) const;
+	// The plots of the square within iRange of a plot that can matter to a search: see CvMap.cpp
+	bool getRangePlots(int iX, int iY, int iRange, unsigned long long uiOwnerTeams, unsigned long long uiUnitTeams, bool bCities, std::vector<CvPlot*>& apPlots) const;
 	void getTeamOwnedPlots(TeamTypes eTeam, std::vector<CvPlot*>& apPlots) const;
 	bool isTeamBorderNear(const CvPlot* pPlot, int iRange, unsigned long long uiTeams) const;
 	void changeBlockUnits(int iX, int iY, TeamTypes eTeam, int iChange);
@@ -405,6 +409,7 @@ protected:
 	mutable std::vector<unsigned long long> m_aiBlockOwnerTeams;		// per block: a bit for each team owning a plot
 	mutable std::vector<unsigned long long> m_aiPlotUnitTeams;			// per plot: as for the blocks
 	mutable std::vector<unsigned long long> m_aiPlotOwnerTeams;
+	mutable std::vector<unsigned long long> m_aiPlotAllTeams;			// per plot: a bit for each team with a unit of any kind there, and the barbarians' for a unit that is always hostile
 	mutable std::vector<unsigned long long> m_aiPlotReachTeams;			// per plot, TEAM_REACH_WORDS words: teams with such a unit that reaches that far
 
 	mutable bool m_bAreaPlotsDirty;
@@ -454,7 +459,7 @@ protected:
 
 	void rebuildTeamIndex() const;
 	void rebuildBonusPlots() const;
-	unsigned long long calculatePlotUnitTeams(const CvPlot* pPlot, unsigned long long* puiReachTeams) const;
+	unsigned long long calculatePlotUnitTeams(const CvPlot* pPlot, unsigned long long* puiReachTeams, unsigned long long* puiAllTeams) const;
 	void changeBlockTeamCount(std::vector<unsigned short>& aiCounts, std::vector<unsigned long long>& aiBlockTeams, int iX, int iY, TeamTypes eTeam, int iChange);
 	bool isTeamInBlocks(const std::vector<unsigned long long>& aiBlockTeams, int iX, int iY, int iRange, unsigned long long uiTeams) const;
 	void getWindowCoords(int iX, int iY, int iRange, int* aiMapX, int* aiRowStart) const;

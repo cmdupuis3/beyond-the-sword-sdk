@@ -3510,8 +3510,68 @@ bool CvPlot::isInvestigate(TeamTypes eTeam) const
 }
 
 
+// ENEMY_SCAN_ALWAYS is a global define. Set, the questions below about enemy units on a plot
+// always go through the plot's units, as the stock code does; a profile build then also
+// counts the plots the map's index says hold no unit of another team by whether a look at
+// the units agrees (the rows "enemy scan check: ...").
+static bool isEnemyScanSkipped()
+{
+	static int iSkip = -1;
+	if (iSkip == -1)
+	{
+		iSkip = ((GC.getDefineINT("ENEMY_SCAN_ALWAYS") != 0) ? 0 : 1);
+	}
+	return (iSkip != 0);
+}
+
+// True if the plot is known to hold no unit that is an enemy of a unit of this team, without
+// a look at its units: none of them is of a team that could be. bAlwaysHostile is what the
+// question passes to PUF_isEnemy(): the asking unit is always hostile here. See
+// CvMap::isNoUnitOfTeams(). (With ENEMY_SCAN_ALWAYS this only counts, in a profile build.)
+static bool isNoEnemyUnitKnown(const CvPlot* pPlot, TeamTypes eTeam, bool bAlwaysHostile, bool bEnemyFound)
+{
+	if ((eTeam < 0) || (eTeam >= MAX_TEAMS) || BridgedThreads::isBurstUnderWay())
+	{
+		return false;
+	}
+
+	const unsigned long long uiTeams = (bAlwaysHostile ? ~(1ULL << eTeam) : GET_TEAM(eTeam).getEnemyTeams());
+
+	if (isEnemyScanSkipped())
+	{
+		return GC.getMapINLINE().isNoUnitOfTeams(pPlot, uiTeams);
+	}
+#ifdef BRIDGED_PROFILE
+	if (GC.getMapINLINE().isNoUnitOfTeams(pPlot, uiTeams))
+	{
+		static BridgedProfileSample aCheck[2] = { { "enemy scan check: no enemy, as the index says" }, { "enemy scan check: INDEX SAYS NONE, BUT ONE IS THERE" } };
+		bridgedProfileAdd(&aCheck[bEnemyFound ? 1 : 0], 0, 1);
+	}
+	else
+	{
+		static BridgedProfileSample aLooked[2] = { { "enemy scan check: index cannot say, no enemy there" }, { "enemy scan check: index cannot say, an enemy there" } };
+		bridgedProfileAdd(&aLooked[bEnemyFound ? 1 : 0], 0, 1);
+	}
+#else
+	(void)bEnemyFound;
+#endif
+	return false;
+}
+
 bool CvPlot::isVisibleEnemyDefender(const CvUnit* pUnit) const
 {
+	if (isEnemyScanSkipped() && isNoEnemyUnitKnown(this, pUnit->getTeam(), pUnit->isAlwaysHostile(this), false))
+	{
+		return false;
+	}
+#ifdef BRIDGED_PROFILE
+	if (!isEnemyScanSkipped())
+	{
+		const bool bFound = (plotCheck(PUF_canDefendEnemy, pUnit->getOwnerINLINE(), pUnit->isAlwaysHostile(this), NO_PLAYER, NO_TEAM, PUF_isVisible, pUnit->getOwnerINLINE()) != NULL);
+		isNoEnemyUnitKnown(this, pUnit->getTeam(), pUnit->isAlwaysHostile(this), bFound);
+		return bFound;
+	}
+#endif
 	return (plotCheck(PUF_canDefendEnemy, pUnit->getOwnerINLINE(), pUnit->isAlwaysHostile(this), NO_PLAYER, NO_TEAM, PUF_isVisible, pUnit->getOwnerINLINE()) != NULL);
 }
 
@@ -3530,6 +3590,18 @@ int CvPlot::getNumDefenders(PlayerTypes ePlayer) const
 
 int CvPlot::getNumVisibleEnemyDefenders(const CvUnit* pUnit) const
 {
+	if (isEnemyScanSkipped() && isNoEnemyUnitKnown(this, pUnit->getTeam(), pUnit->isAlwaysHostile(this), false))
+	{
+		return 0;
+	}
+#ifdef BRIDGED_PROFILE
+	if (!isEnemyScanSkipped())
+	{
+		const int iCount = plotCount(PUF_canDefendEnemy, pUnit->getOwnerINLINE(), pUnit->isAlwaysHostile(this), NO_PLAYER, NO_TEAM, PUF_isVisible, pUnit->getOwnerINLINE());
+		isNoEnemyUnitKnown(this, pUnit->getTeam(), pUnit->isAlwaysHostile(this), (iCount > 0));
+		return iCount;
+	}
+#endif
 	return plotCount(PUF_canDefendEnemy, pUnit->getOwnerINLINE(), pUnit->isAlwaysHostile(this), NO_PLAYER, NO_TEAM, PUF_isVisible, pUnit->getOwnerINLINE());
 }
 
@@ -3542,6 +3614,18 @@ int CvPlot::getNumVisiblePotentialEnemyDefenders(const CvUnit* pUnit) const
 
 bool CvPlot::isVisibleEnemyUnit(PlayerTypes ePlayer) const
 {
+	if (isEnemyScanSkipped() && isNoEnemyUnitKnown(this, GET_PLAYER(ePlayer).getTeam(), false, false))
+	{
+		return false;
+	}
+#ifdef BRIDGED_PROFILE
+	if (!isEnemyScanSkipped())
+	{
+		const bool bFound = (plotCheck(PUF_isEnemy, ePlayer, false, NO_PLAYER, NO_TEAM, PUF_isVisible, ePlayer) != NULL);
+		isNoEnemyUnitKnown(this, GET_PLAYER(ePlayer).getTeam(), false, bFound);
+		return bFound;
+	}
+#endif
 	return (plotCheck(PUF_isEnemy, ePlayer, false, NO_PLAYER, NO_TEAM, PUF_isVisible, ePlayer) != NULL);
 }
 
@@ -3553,6 +3637,18 @@ int CvPlot::getNumVisibleUnits(PlayerTypes ePlayer) const
 
 bool CvPlot::isVisibleEnemyUnit(const CvUnit* pUnit) const
 {
+	if (isEnemyScanSkipped() && isNoEnemyUnitKnown(this, pUnit->getTeam(), pUnit->isAlwaysHostile(this), false))
+	{
+		return false;
+	}
+#ifdef BRIDGED_PROFILE
+	if (!isEnemyScanSkipped())
+	{
+		const bool bFound = (plotCheck(PUF_isEnemy, pUnit->getOwnerINLINE(), pUnit->isAlwaysHostile(this), NO_PLAYER, NO_TEAM, PUF_isVisible, pUnit->getOwnerINLINE()) != NULL);
+		isNoEnemyUnitKnown(this, pUnit->getTeam(), pUnit->isAlwaysHostile(this), bFound);
+		return bFound;
+	}
+#endif
 	return (plotCheck(PUF_isEnemy, pUnit->getOwnerINLINE(), pUnit->isAlwaysHostile(this), NO_PLAYER, NO_TEAM, PUF_isVisible, pUnit->getOwnerINLINE()) != NULL);
 }
 
