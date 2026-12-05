@@ -1,6 +1,7 @@
 // selectionGroupAI.cpp
 
 #include "CvGameCoreDLL.h"
+#include "CvShadow.h"
 #include "CvSelectionGroupAI.h"
 #include "CvPlayerAI.h"
 #include "CvUnitAI.h"
@@ -11,6 +12,8 @@
 #include "CvGameCoreUtils.h"
 #include "FProfiler.h"
 #include "CVInfos.h"
+#include "CvCityAI.h"
+#include "CvGameAI.h"
 
 // Public Functions...
 
@@ -61,6 +64,7 @@ void CvSelectionGroupAI::AI_reset()
 
 void CvSelectionGroupAI::AI_separate()
 {
+	SHADOW_EFFECT(SHADOW_GROUP);	// see CvShadow.h
 	CLLNode<IDInfo>* pEntityNode;
 	CvUnit* pLoopUnit;
 
@@ -256,6 +260,7 @@ static bool peaceProbeUpdate(CvSelectionGroupAI* pGroup)
 
 bool CvSelectionGroupAI::AI_update()
 {
+	SHADOW_EFFECT_VALUE(SHADOW_NESTED, false);	// see CvShadow.h
 	// see CvUnitAI::AI_isIdleKept(): a group that stays idle, turn after turn, keeps that
 	CvUnit* pHeadUnit = getHeadUnit();
 	const bool bJudge = (CvUnitAI::AI_idleUnitRules() && (pHeadUnit != NULL) && AI_isControlled() && !isHuman() && !GET_PLAYER(getOwnerINLINE()).isBarbarian()
@@ -308,6 +313,480 @@ bool CvSelectionGroupAI::AI_update()
 	return bResult;
 }
 
+
+// see CvShadow.h
+int CvShadow::g_iMode = CvShadow::MODE_OFF;
+int CvShadow::g_iDepth = 0;
+ShadowResult CvShadow::g_kResult;
+ShadowMission CvShadow::g_kMission;
+
+static void shadowPutBack();
+
+void CvShadow::begin(int iMode)
+{
+	g_iMode = iMode;
+	g_iDepth = 0;
+	g_kResult.iEffects = 0;
+	g_kResult.eFirst = -1;
+	g_kResult.uiKinds = 0;
+	g_kResult.uiCacheSites = 0;
+}
+
+void CvShadow::end(ShadowResult* pResult)
+{
+	if (pResult != NULL)
+	{
+		*pResult = g_kResult;
+	}
+	if (g_iMode == MODE_SHADOW)
+	{
+		shadowPutBack();
+	}
+	g_iMode = MODE_OFF;
+	g_iDepth = 0;
+}
+
+bool CvShadow::enter(int eKind)
+{
+	// in a shadow decision every effect is the decision's own; in a recorded one, those not inside another
+	if ((g_iMode == MODE_SHADOW) || (g_iDepth == 0))
+	{
+		g_kResult.uiKinds |= (1U << eKind);
+
+		// a draw from the game's stream is noted but is not one of the things the decision does
+		if (eKind != SHADOW_RANDOM)
+		{
+			if (g_kResult.iEffects == 0)
+			{
+				g_kResult.eFirst = eKind;
+				if (eKind == SHADOW_MISSION)
+				{
+					g_kResult.kMission = g_kMission;
+				}
+			}
+			g_kResult.iEffects++;
+		}
+	}
+
+	if (g_iMode == MODE_SHADOW)
+	{
+		return true;
+	}
+
+	g_iDepth++;
+	return false;
+}
+
+bool CvShadow::note(int eKind)
+{
+	if ((g_iMode == MODE_SHADOW) || (g_iDepth == 0))
+	{
+		g_kResult.uiKinds |= (1U << eKind);
+	}
+	return (g_iMode == MODE_SHADOW);
+}
+
+void CvShadow::cache(int iSite)
+{
+	if ((g_iMode == MODE_SHADOW) || (g_iDepth == 0))
+	{
+		g_kResult.uiKinds |= (1U << SHADOW_CACHE);
+		g_kResult.uiCacheSites |= (1U << iSite);
+	}
+}
+
+// what a shadow decision has set aside, to be put back when it ends: see CvShadow::cache()
+struct ShadowKept
+{
+	void* pMemory;
+	unsigned int uiBytes;
+	unsigned int uiAt;		// where the bytes are in s_acShadowKept
+};
+static std::vector<ShadowKept> s_aShadowKept;
+static std::vector<char> s_acShadowKept;
+static std::vector<std::pair<std::vector<int>*, std::vector<int> > > s_aShadowKeptInts;
+
+void CvShadow::keep(const void* pMemory, unsigned int uiBytes)
+{
+	ShadowKept kKept;
+	kKept.pMemory = const_cast<void*>(pMemory);
+	kKept.uiBytes = uiBytes;
+	kKept.uiAt = (unsigned int)s_acShadowKept.size();
+	s_acShadowKept.resize(s_acShadowKept.size() + uiBytes);
+	memcpy(&s_acShadowKept[kKept.uiAt], pMemory, uiBytes);
+	s_aShadowKept.push_back(kKept);
+}
+
+void CvShadow::keepInts(const std::vector<int>* paiInts)
+{
+	s_aShadowKeptInts.push_back(std::make_pair(const_cast<std::vector<int>*>(paiInts), *paiInts));
+}
+
+static void shadowPutBack()
+{
+	// the last set aside first, so that a value set aside twice ends as it began
+	for (size_t i = s_aShadowKept.size(); i > 0; i--)
+	{
+		const ShadowKept& kKept = s_aShadowKept[i - 1];
+		memcpy(kKept.pMemory, &s_acShadowKept[kKept.uiAt], kKept.uiBytes);
+	}
+	for (size_t i = s_aShadowKeptInts.size(); i > 0; i--)
+	{
+		*(s_aShadowKeptInts[i - 1].first) = s_aShadowKeptInts[i - 1].second;
+	}
+	s_aShadowKept.clear();
+	s_acShadowKept.clear();
+	s_aShadowKeptInts.clear();
+}
+
+#ifdef BRIDGED_PROFILE
+// SHADOW_TEST: see CvShadow.h
+static bool isShadowTest()
+{
+	static int iTest = -1;
+	if (iTest == -1)
+	{
+		iTest = ((GC.getDefineINT("SHADOW_TEST") != 0) ? 1 : 0);
+	}
+	return (iTest != 0);
+}
+
+// what a shadow decision of this player's unit must leave as it was
+static unsigned int shadowFingerprint(PlayerTypes ePlayer)
+{
+	const CvPlayer& kPlayer = GET_PLAYER(ePlayer);
+	unsigned int uiHash = 17;
+	int iLoop;
+
+#define SHADOW_MIX(value) uiHash = ((uiHash * 1000003U) ^ (unsigned int)(value))
+	SHADOW_MIX(kPlayer.getGold());
+	SHADOW_MIX(kPlayer.getNumUnits());
+	SHADOW_MIX(kPlayer.getNumSelectionGroups());
+	SHADOW_MIX(GC.getGameINLINE().getSorenRand().getSeed());
+
+	for (CvUnit* pLoopUnit = kPlayer.firstUnit(&iLoop); pLoopUnit != NULL; pLoopUnit = kPlayer.nextUnit(&iLoop))
+	{
+		SHADOW_MIX(pLoopUnit->getID());
+		SHADOW_MIX((pLoopUnit->getX_INLINE() << 16) ^ pLoopUnit->getY_INLINE());
+		SHADOW_MIX(pLoopUnit->getDamage());
+		SHADOW_MIX(pLoopUnit->getMoves());
+		SHADOW_MIX(pLoopUnit->getGroupID());
+		SHADOW_MIX(pLoopUnit->AI_getUnitAIType());
+		SHADOW_MIX(pLoopUnit->getLevel());
+		SHADOW_MIX(pLoopUnit->getExperience());
+		SHADOW_MIX(pLoopUnit->getFortifyTurns());
+		SHADOW_MIX(pLoopUnit->isMadeAttack() ? 1 : 0);
+		SHADOW_MIX((pLoopUnit->getTransportUnit() != NULL) ? pLoopUnit->getTransportUnit()->getID() : -1);
+	}
+
+	for (CvSelectionGroup* pLoopGroup = kPlayer.firstSelectionGroup(&iLoop); pLoopGroup != NULL; pLoopGroup = kPlayer.nextSelectionGroup(&iLoop))
+	{
+		SHADOW_MIX(pLoopGroup->getID());
+		SHADOW_MIX(pLoopGroup->getActivityType());
+		SHADOW_MIX(pLoopGroup->getAutomateType());
+		SHADOW_MIX(pLoopGroup->AI_getMissionAIType());
+		SHADOW_MIX(pLoopGroup->getLengthMissionQueue());
+		SHADOW_MIX(pLoopGroup->getNumUnits());
+		SHADOW_MIX(pLoopGroup->isForceUpdate() ? 1 : 0);
+	}
+#undef SHADOW_MIX
+
+	return uiHash;
+}
+
+// SHADOW_TEST_MEMORY (with SHADOW_TEST_LIMIT): the bytes of every player, team, city, unit,
+// group and plot object, and of the game and the map, before the last decision run in the
+// shadow and after it. What differs is written to the shadow log: something a shadow
+// decision writes that it should not.
+struct ShadowMemObject
+{
+	const char* szType;
+	int iOwner;
+	int iID;
+	const char* pMemory;
+	unsigned int uiBytes;
+	unsigned int uiAt;
+};
+
+static void shadowMemoryAdd(std::vector<ShadowMemObject>& aObjects, std::vector<char>& acBytes, const char* szType, int iOwner, int iID, const void* pMemory, unsigned int uiBytes)
+{
+	ShadowMemObject kObject;
+	kObject.szType = szType;
+	kObject.iOwner = iOwner;
+	kObject.iID = iID;
+	kObject.pMemory = (const char*)pMemory;
+	kObject.uiBytes = uiBytes;
+	kObject.uiAt = (unsigned int)acBytes.size();
+	acBytes.resize(acBytes.size() + uiBytes);
+	memcpy(&acBytes[kObject.uiAt], pMemory, uiBytes);
+	aObjects.push_back(kObject);
+}
+
+static void shadowMemoryTake(std::vector<ShadowMemObject>& aObjects, std::vector<char>& acBytes)
+{
+	int iLoop;
+
+	shadowMemoryAdd(aObjects, acBytes, "game", -1, 0, &GC.getGameINLINE(), sizeof(CvGameAI));
+	shadowMemoryAdd(aObjects, acBytes, "map", -1, 0, &GC.getMapINLINE(), sizeof(CvMap));
+
+	for (int iI = 0; iI < MAX_TEAMS; iI++)
+	{
+		shadowMemoryAdd(aObjects, acBytes, "team", iI, iI, &GET_TEAM((TeamTypes)iI), sizeof(CvTeamAI));
+	}
+
+	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	{
+		CvPlayerAI& kPlayer = GET_PLAYER((PlayerTypes)iI);
+		shadowMemoryAdd(aObjects, acBytes, "player", iI, iI, &kPlayer, sizeof(CvPlayerAI));
+
+		for (CvCity* pLoopCity = kPlayer.firstCity(&iLoop); pLoopCity != NULL; pLoopCity = kPlayer.nextCity(&iLoop))
+		{
+			shadowMemoryAdd(aObjects, acBytes, "city", iI, pLoopCity->getID(), pLoopCity, sizeof(CvCityAI));
+		}
+		for (CvUnit* pLoopUnit = kPlayer.firstUnit(&iLoop); pLoopUnit != NULL; pLoopUnit = kPlayer.nextUnit(&iLoop))
+		{
+			shadowMemoryAdd(aObjects, acBytes, "unit", iI, pLoopUnit->getID(), pLoopUnit, sizeof(CvUnitAI));
+		}
+		for (CvSelectionGroup* pLoopGroup = kPlayer.firstSelectionGroup(&iLoop); pLoopGroup != NULL; pLoopGroup = kPlayer.nextSelectionGroup(&iLoop))
+		{
+			shadowMemoryAdd(aObjects, acBytes, "group", iI, pLoopGroup->getID(), pLoopGroup, sizeof(CvSelectionGroupAI));
+		}
+	}
+
+	for (int iI = 0; iI < GC.getMapINLINE().numPlotsINLINE(); iI++)
+	{
+		shadowMemoryAdd(aObjects, acBytes, "plot", -1, iI, GC.getMapINLINE().plotByIndexINLINE(iI), sizeof(CvPlot));
+	}
+}
+
+static void shadowMemoryCompare(const std::vector<ShadowMemObject>& aObjects, const std::vector<char>& acBytes, FILE* pFile)
+{
+	int iLines = 0;
+
+	for (size_t i = 0; (i < aObjects.size()) && (iLines < 60); i++)
+	{
+		const ShadowMemObject& kObject = aObjects[i];
+
+		if (memcmp(kObject.pMemory, &acBytes[kObject.uiAt], kObject.uiBytes) != 0)
+		{
+			int iWords = 0;
+			for (unsigned int uiOffset = 0; (uiOffset + 4 <= kObject.uiBytes) && (iWords < 8); uiOffset += 4)
+			{
+				int iOld;
+				int iNew;
+				memcpy(&iOld, &acBytes[kObject.uiAt + uiOffset], 4);
+				memcpy(&iNew, kObject.pMemory + uiOffset, 4);
+				if (iOld != iNew)
+				{
+					fprintf(pFile, "MEMORY %s owner %d id %d size %u offset %u: %d -> %d\n", kObject.szType, kObject.iOwner, kObject.iID, kObject.uiBytes, uiOffset, iOld, iNew);
+					iWords++;
+					iLines++;
+				}
+			}
+		}
+	}
+	fprintf(pFile, "MEMORY compared %u objects\n", (unsigned int)aObjects.size());
+}
+
+static void shadowRow(BridgedProfileSample& kSample, const char* szName, int iNumber, unsigned long long uiTicks)
+{
+	if (!kSample.bRegistered)
+	{
+		static char szBuffer[64];
+		if (iNumber >= 0)
+		{
+			_snprintf(szBuffer, sizeof(szBuffer) - 1, szName, iNumber);
+		}
+		else
+		{
+			_snprintf(szBuffer, sizeof(szBuffer) - 1, "%s", szName);
+		}
+		szBuffer[sizeof(szBuffer) - 1] = 0;
+		kSample.szName = szBuffer;
+	}
+	bridgedProfileAdd(&kSample, uiTicks);
+}
+
+// The decision in the shadow, then for real, and how the two compare. The times in the rows
+// are those of the shadow decisions: deciding without acting.
+static bool shadowTestUpdate(CvSelectionGroupAI* pGroup, CvUnit* pHeadUnit)
+{
+	if (CvShadow::g_iMode != CvShadow::MODE_OFF)
+	{
+		return pHeadUnit->AI_update();	// a decision inside a recorded one
+	}
+
+	// SHADOW_TEST_FROM and SHADOW_TEST_TO: only the decisions of units with a unit AI type in this range
+	static int iFromAI = -1;
+	static int iToAI = -1;
+	if (iFromAI == -1)
+	{
+		iFromAI = std::max(0, GC.getDefineINT("SHADOW_TEST_FROM"));
+		iToAI = ((GC.getDefineINT("SHADOW_TEST_TO") > 0) ? GC.getDefineINT("SHADOW_TEST_TO") : 63);
+	}
+	if ((pHeadUnit->AI_getUnitAIType() < iFromAI) || (pHeadUnit->AI_getUnitAIType() > iToAI))
+	{
+		return pHeadUnit->AI_update();
+	}
+
+	// SHADOW_TEST_LIMIT: only so many decisions are run in the shadow, to find the one that
+	// changes the game. SHADOW_TEST_CHECKSUM: the game's own checksum is compared as well.
+	static int iLimit = -2;
+	static int iChecksum = 0;
+	static int iShadowed = 0;
+	if (iLimit == -2)
+	{
+		iLimit = ((GC.getDefineINT("SHADOW_TEST_LIMIT") > 0) ? GC.getDefineINT("SHADOW_TEST_LIMIT") : -1);
+		iChecksum = GC.getDefineINT("SHADOW_TEST_CHECKSUM");
+	}
+	if ((iLimit >= 0) && (iShadowed >= iLimit))
+	{
+		return pHeadUnit->AI_update();
+	}
+	iShadowed++;
+	const int iLogX = pHeadUnit->getX_INLINE();
+	const int iLogY = pHeadUnit->getY_INLINE();
+	const int iLogUnit = pHeadUnit->getUnitType();
+	const int iLogID = pHeadUnit->getID();
+	const unsigned int uiChecksumBefore = ((iChecksum != 0) ? (unsigned int)GC.getGameINLINE().calculateSyncChecksum() : 0);
+
+	enum { SHADOW_OK_MISSION, SHADOW_OK_NOTHING, SHADOW_PART, SHADOW_NEEDS_RANDOM, SHADOW_NEEDS_EXE, SHADOW_NEEDS_CACHE, SHADOW_OTHER_FIRST, SHADOW_BAD_MISSION, SHADOW_BAD_EFFECTS, NUM_SHADOW_CLASSES };
+	static const char* const aszClass[NUM_SHADOW_CLASSES] = {
+		"shadow ok: one mission, the same", "shadow ok: nothing done, either way", "shadow part: same first mission, more follows",
+		"shadow no: draws from the game's random stream", "shadow no: asks one of the exe's pathfinders", "shadow no: asks for a value kept for the turn", "shadow no: first effect is not a mission",
+		"shadow BAD: ANOTHER MISSION", "shadow BAD: OTHER EFFECTS" };
+	static const char* const aszKind[NUM_SHADOW_EFFECTS] = {
+		"shadow first effect: mission", "shadow first effect: orders", "shadow first effect: group", "shadow first effect: unit",
+		"shadow first effect: action", "shadow first effect: player", "shadow first effect: random", "shadow first effect: nested decision",
+		"shadow first effect: kept value", "shadow first effect: exe pathfinder" };
+	static BridgedProfileSample aClass[NUM_SHADOW_CLASSES];
+	static BridgedProfileSample aKind[NUM_SHADOW_EFFECTS];
+	static BridgedProfileSample aAllByAI[64];
+	static BridgedProfileSample aOkByAI[64];
+	static BridgedProfileSample aChangedByAI[64];
+	static BridgedProfileSample kAll = { "shadow: every decision, time deciding in the shadow" };
+
+	const PlayerTypes eOwner = pHeadUnit->getOwnerINLINE();
+	const int iUnitAI = std::max(0, std::min(63, (int)pHeadUnit->AI_getUnitAIType()));
+	ShadowResult kShadow;
+	ShadowResult kReal;
+
+	static int iMemory = -1;
+	if (iMemory == -1)
+	{
+		iMemory = ((GC.getDefineINT("SHADOW_TEST_MEMORY") != 0) ? 1 : 0);
+	}
+	std::vector<ShadowMemObject> aMemObjects;
+	std::vector<char> acMemBytes;
+	const bool bMemory = ((iMemory != 0) && (iShadowed == iLimit));
+	if (bMemory)
+	{
+		shadowMemoryTake(aMemObjects, acMemBytes);
+	}
+
+	const unsigned int uiBefore = shadowFingerprint(eOwner);
+	const unsigned long long uiStart = bridgedProfileTicks();
+	CvShadow::begin(CvShadow::MODE_SHADOW);
+	pHeadUnit->AI_update();
+	CvShadow::end(&kShadow);
+	const unsigned long long uiTicks = bridgedProfileTicks() - uiStart;
+
+	if (bMemory)
+	{
+		const char* szLog = bridgedEnvPath("BRIDGED_PROFILE_LOG");
+		if (szLog != NULL)
+		{
+			char szPath[1024];
+			_snprintf(szPath, sizeof(szPath) - 1, "%s.shadow.txt", szLog);
+			szPath[sizeof(szPath) - 1] = 0;
+			FILE* pFile = fopen(szPath, "a");
+			if (pFile != NULL)
+			{
+				shadowMemoryCompare(aMemObjects, acMemBytes, pFile);
+				fclose(pFile);
+			}
+		}
+	}
+
+	if (shadowFingerprint(eOwner) != uiBefore)
+	{
+		shadowRow(aChangedByAI[iUnitAI], "shadow BAD: GAME CHANGED, unit AI %d", iUnitAI, uiTicks);
+	}
+	if ((iChecksum != 0) && ((unsigned int)GC.getGameINLINE().calculateSyncChecksum() != uiChecksumBefore))
+	{
+		static BridgedProfileSample aChecksumByAI[64];
+		shadowRow(aChecksumByAI[iUnitAI], "shadow BAD: CHECKSUM CHANGED, unit AI %d", iUnitAI, uiTicks);
+	}
+	pGroup->resetPath();
+
+	CvShadow::begin(CvShadow::MODE_RECORD);
+	const bool bResult = pHeadUnit->AI_update();	// the unit may not exist after this
+	CvShadow::end(&kReal);
+
+	if (iLimit >= 0)
+	{
+		// the decisions run in the shadow, one a line, beside the profile
+		const char* szLog = bridgedEnvPath("BRIDGED_PROFILE_LOG");
+		if (szLog != NULL)
+		{
+			char szPath[1024];
+			_snprintf(szPath, sizeof(szPath) - 1, "%s.shadow.txt", szLog);
+			szPath[sizeof(szPath) - 1] = 0;
+			FILE* pFile = fopen(szPath, "a");
+			if (pFile != NULL)
+			{
+				fprintf(pFile, "%d turn %d player %d unit %d type %s ai %d at %d,%d: effects %d first %d kinds %x sites %x real kinds %x sites %x mission %d %d %d flags %d missionAI %d\n", iShadowed,
+					GC.getGameINLINE().getGameTurn(), (int)eOwner, iLogID, GC.getUnitInfo((UnitTypes)iLogUnit).getType(), iUnitAI, iLogX, iLogY,
+					kShadow.iEffects, kShadow.eFirst, kShadow.uiKinds, kShadow.uiCacheSites, kReal.uiKinds, kReal.uiCacheSites, kShadow.kMission.eMission, kShadow.kMission.iData1, kShadow.kMission.iData2,
+					kShadow.kMission.iFlags, kShadow.kMission.eMissionAI);
+				fclose(pFile);
+			}
+		}
+	}
+
+
+	int iClass;
+	if (((kShadow.uiKinds | kReal.uiKinds) & (1U << SHADOW_RANDOM)) != 0)
+	{
+		iClass = SHADOW_NEEDS_RANDOM;
+	}
+	else if (((kShadow.uiKinds | kReal.uiKinds) & (1U << SHADOW_EXE)) != 0)
+	{
+		iClass = SHADOW_NEEDS_EXE;
+	}
+	else if (((kShadow.uiKinds | kReal.uiKinds) & (1U << SHADOW_CACHE)) != 0)
+	{
+		iClass = SHADOW_NEEDS_CACHE;
+	}
+	else if ((kShadow.iEffects == 0) && (kReal.iEffects == 0))
+	{
+		iClass = SHADOW_OK_NOTHING;
+	}
+	else if ((kShadow.eFirst == SHADOW_MISSION) && (kReal.eFirst == SHADOW_MISSION))
+	{
+		iClass = (!(kShadow.kMission == kReal.kMission) ? SHADOW_BAD_MISSION : (((kShadow.iEffects == 1) && (kReal.iEffects == 1)) ? SHADOW_OK_MISSION : SHADOW_PART));
+	}
+	else if ((kShadow.eFirst == kReal.eFirst) && (kShadow.eFirst >= 0))
+	{
+		iClass = SHADOW_OTHER_FIRST;
+		shadowRow(aKind[kShadow.eFirst], aszKind[kShadow.eFirst], -1, uiTicks);
+	}
+	else
+	{
+		iClass = SHADOW_BAD_EFFECTS;
+	}
+
+	bridgedProfileAdd(&kAll, uiTicks);
+	shadowRow(aClass[iClass], aszClass[iClass], -1, uiTicks);
+	shadowRow(aAllByAI[iUnitAI], "shadow by unit AI %d: all", iUnitAI, uiTicks);
+	if ((iClass == SHADOW_OK_MISSION) || (iClass == SHADOW_OK_NOTHING))
+	{
+		shadowRow(aOkByAI[iUnitAI], "shadow by unit AI %d: ok", iUnitAI, uiTicks);
+	}
+
+	return bResult;
+}
+#endif
 
 bool CvSelectionGroupAI::AI_updateGroup()
 {
@@ -390,7 +869,11 @@ bool CvSelectionGroupAI::AI_updateGroup()
 
 			resetPath();
 
+#ifdef BRIDGED_PROFILE
+			if (isShadowTest() ? shadowTestUpdate(this, pHeadUnit) : pHeadUnit->AI_update())
+#else
 			if (pHeadUnit->AI_update())
+#endif
 			{
 				// AI_update returns true when we should abort the loop and wait until next slice
 				break;
@@ -692,6 +1175,7 @@ int CvSelectionGroupAI::AI_sumStrength(const CvPlot* pAttackedPlot, DomainTypes 
 
 void CvSelectionGroupAI::AI_queueGroupAttack(int iX, int iY)
 {
+	SHADOW_EFFECT(SHADOW_ORDERS);	// see CvShadow.h
 	m_bGroupAttack = true;
 
 	m_iGroupAttackX = iX;
@@ -837,6 +1321,7 @@ bool CvSelectionGroupAI::AI_isForceSeparate()
 
 void CvSelectionGroupAI::AI_makeForceSeparate()
 {
+	SHADOW_EFFECT(SHADOW_ORDERS);	// see CvShadow.h
 	m_bForceSeparate = true;
 }
 
@@ -849,6 +1334,7 @@ MissionAITypes CvSelectionGroupAI::AI_getMissionAIType()
 
 void CvSelectionGroupAI::AI_setMissionAI(MissionAITypes eNewMissionAI, CvPlot* pNewPlot, CvUnit* pNewUnit)
 {
+	SHADOW_EFFECT(SHADOW_ORDERS);	// see CvShadow.h
 	// the owner keeps count of the groups heading for each plot: see CvPlayerAI::AI_plotTargetMissionAIs()
 	if (getOwnerINLINE() != NO_PLAYER)
 	{

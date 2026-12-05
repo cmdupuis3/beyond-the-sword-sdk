@@ -1,6 +1,7 @@
 // team.cpp
 
 #include "CvGameCoreDLL.h"
+#include "CvShadow.h"
 #include "CvMessageData.h"
 #include "CvPlayerAI.h"
 #include "CvDefines.h"
@@ -1103,6 +1104,7 @@ bool CvTeam::canDeclareWar(TeamTypes eTeam) const
 
 void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 {
+	SHADOW_EFFECT(SHADOW_PLAYER);	// see CvShadow.h
 	PROFILE_FUNC();
 
 	// war is a matter for both sides' players to look at: see CvGame::updateTestEndTurn()

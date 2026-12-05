@@ -1,6 +1,7 @@
 // selectionGroup.cpp
 
 #include "CvGameCoreDLL.h"
+#include "CvShadow.h"
 #include "CvGlobals.h"
 #include "CvSelectionGroup.h"
 #include "CvGameAI.h"
@@ -663,6 +664,25 @@ void CvSelectionGroup::playActionSound()
 
 void CvSelectionGroup::pushMission(MissionTypes eMission, int iData1, int iData2, int iFlags, bool bAppend, bool bManual, MissionAITypes eMissionAI, CvPlot* pMissionAIPlot, CvUnit* pMissionAIUnit)
 {
+	// see CvShadow.h: the mission is what a shadow decision is asked for
+	if (CvShadow::g_iMode != CvShadow::MODE_OFF)
+	{
+		ShadowMission& kMission = CvShadow::g_kMission;
+		kMission.iGroupOwner = getOwnerINLINE();
+		kMission.iGroupID = getID();
+		kMission.eMission = eMission;
+		kMission.iData1 = iData1;
+		kMission.iData2 = iData2;
+		kMission.iFlags = iFlags;
+		kMission.bAppend = bAppend;
+		kMission.bManual = bManual;
+		kMission.eMissionAI = eMissionAI;
+		kMission.iMissionAIPlotX = ((pMissionAIPlot != NULL) ? pMissionAIPlot->getX_INLINE() : -1);
+		kMission.iMissionAIPlotY = ((pMissionAIPlot != NULL) ? pMissionAIPlot->getY_INLINE() : -1);
+		kMission.iMissionAIUnitOwner = ((pMissionAIUnit != NULL) ? pMissionAIUnit->getOwnerINLINE() : -1);
+		kMission.iMissionAIUnitID = ((pMissionAIUnit != NULL) ? pMissionAIUnit->getID() : -1);
+	}
+	SHADOW_EFFECT(SHADOW_MISSION);
 	PROFILE_FUNC();
 
 	MissionData mission;
@@ -715,6 +735,7 @@ void CvSelectionGroup::pushMission(MissionTypes eMission, int iData1, int iData2
 
 void CvSelectionGroup::popMission()
 {
+	SHADOW_EFFECT(SHADOW_ORDERS);	// see CvShadow.h
 	CLLNode<MissionData>* pTailNode;
 
 	FAssert(getOwnerINLINE() != NO_PLAYER);
@@ -2850,6 +2871,7 @@ bool CvSelectionGroup::visibilityRange()
 
 void CvSelectionGroup::unloadAll()
 {
+	SHADOW_EFFECT(SHADOW_GROUP);	// see CvShadow.h
 	CLLNode<IDInfo>* pUnitNode = headUnitNode();
 	while (pUnitNode != NULL)
 	{
@@ -3181,6 +3203,7 @@ RouteTypes CvSelectionGroup::getBestBuildRoute(CvPlot* pPlot, BuildTypes* peBest
 // Returns true if group was bumped...
 bool CvSelectionGroup::groupDeclareWar(CvPlot* pPlot, bool bForce)
 {
+	SHADOW_EFFECT_VALUE(SHADOW_PLAYER, false);	// see CvShadow.h
 	CvTeamAI& kTeam = GET_TEAM(getTeam());
 	TeamTypes ePlotTeam = pPlot->getTeam();
 	
@@ -3548,6 +3571,7 @@ bool CvSelectionGroup::groupBuild(BuildTypes eBuild)
 
 void CvSelectionGroup::setTransportUnit(CvUnit* pTransportUnit)
 {
+	SHADOW_EFFECT(SHADOW_GROUP);	// see CvShadow.h
 	// if we are loading
 	if (pTransportUnit != NULL)
 	{
@@ -3831,6 +3855,7 @@ bool CvSelectionGroup::isForceUpdate()
 
 void CvSelectionGroup::setForceUpdate(bool bNewValue)
 {
+	SHADOW_EFFECT(SHADOW_ORDERS);	// see CvShadow.h
 	m_bForceUpdate = bNewValue;
 }
 
@@ -3843,6 +3868,7 @@ ActivityTypes CvSelectionGroup::getActivityType() const
 
 void CvSelectionGroup::setActivityType(ActivityTypes eNewValue)
 {
+	SHADOW_EFFECT(SHADOW_ORDERS);	// see CvShadow.h
 	CLLNode<IDInfo>* pUnitNode;
 	CvUnit* pLoopUnit;
 	CvPlot* pPlot;
@@ -3917,6 +3943,7 @@ bool CvSelectionGroup::isAutomated()
 
 void CvSelectionGroup::setAutomateType(AutomateTypes eNewValue)
 {
+	SHADOW_EFFECT(SHADOW_ORDERS);	// see CvShadow.h
 	FAssert(getOwnerINLINE() != NO_PLAYER);
 
 	if (getAutomateType() != eNewValue)
@@ -4528,6 +4555,7 @@ int CvSelectionGroup::getNumUnits() const
 
 void CvSelectionGroup::mergeIntoGroup(CvSelectionGroup* pSelectionGroup)
 {
+	SHADOW_EFFECT(SHADOW_GROUP);	// see CvShadow.h
 	CvPlayerAI& kPlayer = GET_PLAYER(getOwnerINLINE());
 
 	// merge groups, but make sure we do not change the head unit AI
@@ -4578,6 +4606,16 @@ void CvSelectionGroup::mergeIntoGroup(CvSelectionGroup* pSelectionGroup)
 // split up each unit AI type as evenly as possible
 CvSelectionGroup* CvSelectionGroup::splitGroup(int iSplitSize, CvUnit* pNewHeadUnit, CvSelectionGroup** ppOtherGroup)
 {
+	// see CvShadow.h: a shadow decision gets this group back, so that the caller has a group
+	CvShadowEffect kShadowEffect(SHADOW_GROUP);
+	if (kShadowEffect.isSuppressed())
+	{
+		if (ppOtherGroup != NULL)
+		{
+			*ppOtherGroup = this;
+		}
+		return this;
+	}
 	FAssertMsg(iSplitSize > 0, "non-positive splitGroup size");
 	if (!(iSplitSize > 0))
 	{
@@ -4866,6 +4904,7 @@ TeamTypes CvSelectionGroup::getHeadTeam() const
 
 void CvSelectionGroup::clearMissionQueue()
 {
+	SHADOW_EFFECT(SHADOW_ORDERS);	// see CvShadow.h
 	FAssert(getOwnerINLINE() != NO_PLAYER);
 
 	deactivateHeadMission();

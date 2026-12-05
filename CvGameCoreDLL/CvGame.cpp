@@ -1,6 +1,7 @@
 // game.cpp
 
 #include "CvGameCoreDLL.h"
+#include "CvShadow.h"
 #include "CvMessageData.h"
 #include "CvGameCoreUtils.h"
 #include "CvGame.h"
@@ -7942,6 +7943,8 @@ CvRandom& CvGame::getSorenRand()
 
 int CvGame::getSorenRandNum(int iNum, const char* pszLog)
 {
+	// see CvShadow.h: a shadow decision may not move the game's stream on, and gets 0
+	SHADOW_EFFECT_VALUE(SHADOW_RANDOM, 0);
 #ifdef BRIDGED_PROFILE
 	if (s_pAIRand != NULL)
 	{
@@ -7965,6 +7968,8 @@ int CvGame::getAIRandNum(int iNum, const char* pszLog)
 		return s_pAIRand->get(iNum, pszLog);
 	}
 
+	// see CvShadow.h: no stream of the decision's own, so this is the game's
+	SHADOW_EFFECT_VALUE(SHADOW_RANDOM, 0);
 	return m_sorenRand.get(iNum, pszLog);
 }
 

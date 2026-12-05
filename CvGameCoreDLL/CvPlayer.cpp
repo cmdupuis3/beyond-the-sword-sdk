@@ -1,6 +1,7 @@
 // player.cpp
 
 #include "CvGameCoreDLL.h"
+#include "CvShadow.h"
 #include "CvMessageData.h"
 #include "CvGlobals.h"
 #include "CvInfoTables.h"
@@ -7793,6 +7794,7 @@ int CvPlayer::getGold() const
 
 void CvPlayer::setGold(int iNewValue)
 {
+	SHADOW_EFFECT(SHADOW_PLAYER);	// see CvShadow.h
 	if (getGold() != iNewValue)
 	{
 		m_iGold = iNewValue;
@@ -7808,6 +7810,7 @@ void CvPlayer::setGold(int iNewValue)
 
 void CvPlayer::changeGold(int iChange)
 {
+	SHADOW_EFFECT(SHADOW_PLAYER);	// see CvShadow.h
 	setGold(getGold() + iChange);
 }
 

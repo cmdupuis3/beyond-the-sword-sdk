@@ -9,6 +9,7 @@
 
 
 #include "CvGameCoreDLL.h"
+#include "CvShadow.h"
 #include "CvMessageData.h"
 #include "CvMap.h"
 #include "CvCity.h"
@@ -1665,6 +1666,7 @@ static void stepFinderPath(const CvMap& kMap, std::vector<int>& aiPlots)
 
 void CvMap::resetPathDistance()
 {
+	SHADOW_EXE();	// see CvShadow.h
 	gDLL->getFAStarIFace()->ForceReset(&GC.getStepFinder());
 
 	// the stock game's step finder is as empty as this one now
@@ -1818,6 +1820,10 @@ int CvMap::calculatePathDistance(CvPlot *pSource, CvPlot *pDest)
 		return -1;
 	}
 
+	// see CvShadow.h: what the exe's step finder answers depends on the requests before, so
+	// a shadow decision may not ask it, and gets the distance in a straight line
+	SHADOW_EXE(stepDistance(pSource->getX_INLINE(), pSource->getY_INLINE(), pDest->getX_INLINE(), pDest->getY_INLINE()));
+
 	FAssert(!BridgedThreads::isWorkerThread());
 
 	const int iSource = plotNumINLINE(pSource->getX_INLINE(), pSource->getY_INLINE());
@@ -1919,6 +1925,7 @@ int CvMap::calculatePathDistance(CvPlot *pSource, CvPlot *pDest)
 
 bool CvMap::generateStepPath(CvPlot* pSource, CvPlot* pDest)
 {
+	SHADOW_EXE(false);	// see CvShadow.h
 	FAssert(pSource != NULL);
 	FAssert(pDest != NULL);
 	FAssert(!BridgedThreads::isWorkerThread());

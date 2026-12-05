@@ -1,6 +1,7 @@
 // playerAI.cpp
 
 #include "CvGameCoreDLL.h"
+#include "CvShadow.h"
 #include "CvPlayerAI.h"
 #include "BridgedThreads.h"
 #include "CvInfoTables.h"
@@ -6713,6 +6714,10 @@ int CvPlayerAI::AI_getAttitudeVal(PlayerTypes ePlayer, bool bForced) const
 	const int iAttitude = AI_calculateAttitudeVal(ePlayer, bForced);
 	FAssert(iEpoch == g_iAttitudeEpoch);
 
+	// see CvShadow.h: the value may hold one that is kept for the turn (the close borders
+	// attitude) and that a shadow decision does not leave kept, so this is not left either
+	SHADOW_KEEP(m_aaiAttitudeVal[ePlayer][iSlot]);
+	SHADOW_KEEP(m_aaiAttitudeValEpoch[ePlayer][iSlot]);
 	m_aaiAttitudeVal[ePlayer][iSlot] = iAttitude;
 	m_aaiAttitudeValEpoch[ePlayer][iSlot] = iEpoch;
 
@@ -6898,6 +6903,8 @@ int CvPlayerAI::AI_getCloseBordersAttitude(PlayerTypes ePlayer) const
 {
 	if (m_aiCloseBordersAttitudeCache[ePlayer] == MAX_INT)
 	{
+		SHADOW_CACHE(5);	// see CvShadow.h
+		SHADOW_KEEP(m_aiCloseBordersAttitudeCache[ePlayer]);
 	int iPercent;
 
 	if (getTeam() == GET_PLAYER(ePlayer).getTeam() || GET_TEAM(getTeam()).isVassal(GET_PLAYER(ePlayer).getTeam()) || GET_TEAM(GET_PLAYER(ePlayer).getTeam()).isVassal(getTeam()))
@@ -8466,6 +8473,9 @@ int CvPlayerAI::AI_baseBonusVal(BonusTypes eBonus) const
 
 	if (m_aiBonusValue[eBonus] == -1)
 	{
+		SHADOW_CACHE(1);	// see CvShadow.h
+		SHADOW_KEEP(m_aiBonusValue[eBonus]);
+
 		if (BridgedThreads::isInBurst())
 		{
 			if (!s_bBonusValuesInBurst || BridgedThreads::hasNeedMainThread())
@@ -15914,6 +15924,9 @@ int CvPlayerAI::AI_getStrategyHash() const
 		BridgedThreads::needMainThread();
 		return 0;
 	}
+	SHADOW_CACHE(2);	// see CvShadow.h
+	SHADOW_KEEP(m_iStrategyHash);
+	SHADOW_KEEP(m_iStrategyHashCacheTurn);
     
     const FlavorTypes AI_FLAVOR_MILITARY = (FlavorTypes)0;
 	const FlavorTypes AI_FLAVOR_RELIGION = (FlavorTypes)1;
@@ -16826,6 +16839,10 @@ int CvPlayerAI::AI_goldToUpgradeAllUnits(int iExpThreshold) const
 		BridgedThreads::needMainThread(BridgedThreads::NEED_UPGRADE_GOLD, getID(), iExpThreshold);
 		return 0;
 	}
+	SHADOW_CACHE(3);	// see CvShadow.h
+	SHADOW_KEEP(m_iUpgradeUnitsCacheTurn);
+	SHADOW_KEEP(m_iUpgradeUnitsCachedExpThreshold);
+	SHADOW_KEEP(m_iUpgradeUnitsCachedGold);
 
 	int iTotalGold = 0;
 	
@@ -17008,6 +17025,12 @@ void CvPlayerAI::AI_calculateAverages() const
 		BridgedThreads::needMainThread();
 		return;
 	}
+	SHADOW_CACHE(4);	// see CvShadow.h
+	SHADOW_KEEP(m_iAveragesCacheTurn);
+	SHADOW_KEEP(m_iAverageGreatPeopleMultiplier);
+	SHADOW_KEEP_ARRAY(m_aiAverageYieldMultiplier, NUM_YIELD_TYPES);
+	SHADOW_KEEP_ARRAY(m_aiAverageCommerceMultiplier, NUM_COMMERCE_TYPES);
+	SHADOW_KEEP_ARRAY(m_aiAverageCommerceExchange, NUM_COMMERCE_TYPES);
 	
 	int iPopulation;
 	int iTotalPopulation;
@@ -18459,6 +18482,8 @@ int CvPlayerAI::AI_getMinFoundValue() const
 	
 void CvPlayerAI::AI_updateCitySites(int iMinFoundValueThreshold, int iMaxSites) const
 {
+	SHADOW_CACHE(6);	// see CvShadow.h
+	SHADOW_KEEP_INTS(m_aiAICitySites);
 	std::vector<int>::iterator it;
 	int iValue;
 	int iI;
@@ -18506,6 +18531,8 @@ void CvPlayerAI::AI_updateCitySites(int iMinFoundValueThreshold, int iMaxSites) 
 
 void CvPlayerAI::AI_invalidateCitySites(int iMinFoundValueThreshold) const
 {
+	SHADOW_CACHE(7);	// see CvShadow.h
+	SHADOW_KEEP_INTS(m_aiAICitySites);
 	m_aiAICitySites.clear();
 }
 

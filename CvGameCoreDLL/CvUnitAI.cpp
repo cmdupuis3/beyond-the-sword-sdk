@@ -1,6 +1,7 @@
 // unitAI.cpp
 
 #include "CvGameCoreDLL.h"
+#include "CvShadow.h"
 #include "CvUnitAI.h"
 #include "CvMap.h"
 #include "CvArea.h"
@@ -1144,6 +1145,7 @@ UnitAITypes CvUnitAI::AI_getUnitAIType() const
 // XXX make sure this gets called...
 void CvUnitAI::AI_setUnitAIType(UnitAITypes eNewValue)
 {
+	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	FAssertMsg(eNewValue != NO_UNITAI, "NewValue is not assigned a valid value");
 
 	if (AI_getUnitAIType() != eNewValue)

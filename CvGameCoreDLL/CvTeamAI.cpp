@@ -1,6 +1,7 @@
 // teamAI.cpp
 
 #include "CvGameCoreDLL.h"
+#include "CvShadow.h"
 #include "CvTeamAI.h"
 #include "CvPlayerAI.h"
 #include "CvRandom.h"
@@ -2810,6 +2811,7 @@ bool CvTeamAI::AI_isSneakAttackReady(TeamTypes eIndex) const
 
 void CvTeamAI::AI_setWarPlan(TeamTypes eIndex, WarPlanTypes eNewValue, bool bWar)
 {
+	SHADOW_EFFECT(SHADOW_PLAYER);	// see CvShadow.h
 	int iI;
 
 	FAssertMsg(eIndex >= 0, "eIndex is expected to be non-negative (invalid Index)");
