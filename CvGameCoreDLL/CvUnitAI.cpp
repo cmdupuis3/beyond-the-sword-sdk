@@ -17506,7 +17506,9 @@ int CvUnitAI::AI_searchRange(int iRange)
 // XXX at some point test the game with and without this function...
 bool CvUnitAI::AI_plotValid(CvPlot* pPlot)
 {
-	PROFILE_FUNC();
+	// No profile scope here: this is called some hundreds of millions of times in a long
+	// game and does very little, so a scope's own cost (about 18 ns a call) was nearly all
+	// of the time shown for it, and for the functions that call it.
 
 	if (m_pUnitInfo->isNoRevealMap() && willRevealByMove(pPlot))
 	{
