@@ -4894,6 +4894,7 @@ void CvPlot::setPlotType(PlotTypes eNewValue, bool bRecalculate, bool bRebuildGr
 
 	if (getPlotType() != eNewValue)
 	{
+		GC.getMapINLINE().seaReachChanged();	// see CvMap::updateSeas()
 		CvPlotGroup::connectionsChanged(this);	// see CvPlotGroup::isKnownConnected()
 		cityBuildsChanged();	// see CvCityAI::AI_isBestBuildKept()
 
@@ -5431,6 +5432,11 @@ void CvPlot::setImprovementType(ImprovementTypes eNewValue)
 
 	if (getImprovementType() != eNewValue)
 	{
+		if (((eOldImprovement != NO_IMPROVEMENT) && GC.getImprovementInfo(eOldImprovement).isActsAsCity()) ||
+			((eNewValue != NO_IMPROVEMENT) && GC.getImprovementInfo(eNewValue).isActsAsCity()))
+		{
+			GC.getMapINLINE().seaReachChanged();	// see CvMap::updateSeas()
+		}
 		CvPlotGroup::connectionsChanged(this);	// see CvPlotGroup::isKnownConnected()
 		if (getImprovementType() != NO_IMPROVEMENT)
 		{
@@ -5634,6 +5640,7 @@ void CvPlot::setPlotCity(CvCity* pNewValue)
 
 	if (getPlotCity() != pNewValue)
 	{
+		GC.getMapINLINE().seaReachChanged();	// see CvMap::updateSeas()
 		CvPlotGroup::connectionsChanged(this);	// see CvPlotGroup::isKnownConnected()
 		// a city coming or going changes where cities can be founded and which plots are in a
 		// city's radius: see CvPlayerAI::AI_refreshFoundValues()

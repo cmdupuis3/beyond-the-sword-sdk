@@ -126,5 +126,6 @@ protected:
 	CvPathSettings settings;
 	CvPathKept kept;
 	void PrepareKept();
+	bool IsSeaApart(int x1, int y1, int x2, int y2) const;	// see pathSeaSkips() in KmodPathFinder.cpp
 	int map_width, map_height;
 };

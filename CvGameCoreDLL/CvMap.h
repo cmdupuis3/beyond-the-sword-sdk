@@ -304,6 +304,11 @@ public:
 	void getPlotsWithUnits(unsigned long long uiOwnerTeams, bool bAnyOwner, std::vector<CvPlot*>& apPlots) const;
 	void changeBlockAllUnits(int iX, int iY, int iChange);
 
+	// Seas: see updateSeas() in CvMap.cpp. Not saved.
+	void seaReachChanged() { m_bSeasDirty = true; }
+	bool isSeaReachApart(const CvPlot* pFromPlot, const CvPlot* pToPlot);
+	int getNumSeas();
+
 	// The indices of the plots with a bonus on them, whether or not anyone can see it, in plot
 	// index order: all of them, or those with one bonus. Worked out again for the whole map
 	// after any plot's bonus changes (CvPlot::setBonusType) or a game is loaded. A list stays
@@ -354,6 +359,11 @@ public:
 		}
 	}
 protected:
+
+	std::vector<int> m_aiSea;	// by plot index: the plot's sea, or -1
+	int m_iNumSeas;
+	bool m_bSeasDirty;
+	void updateSeas();
 
 	int m_iGridWidth;
 	int m_iGridHeight;

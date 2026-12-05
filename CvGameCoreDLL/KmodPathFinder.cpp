@@ -182,6 +182,52 @@ void KmodPathFinder::PrepareKept()
 }
 
 
+// A sea group asked for a path to a plot that no ship can reach from where it is
+// (CvMap::isSeaReachApart()) gets no path without a search. Such a search would otherwise
+// go through every plot the group can reach before it gave up: some thousands late in a game.
+//
+// This is tier 2. The search left a tree behind in which every plot the group can reach had
+// its cheapest way there, and which of two equally cheap ways a plot got depended on the
+// order the plots were looked at. A later request of the same group was answered from that
+// tree; without the search it is answered from a tree grown towards its own destination,
+// and can get another of the equally cheap paths.
+//
+// PATH_SEA_FLOODS is the off switch, a global define: set, every request is searched, as
+// before. A profile build then also counts the requests the seas would have ruled out by
+// whether a path was found (the rows "path sea check: ..."); none may be.
+static bool pathSeaSkips()
+{
+#ifdef REPRODUCE_BTS
+	return false;
+#else
+	static int iSkips = -1;
+	if (iSkips == -1)
+	{
+		iSkips = ((GC.getDefineINT("PATH_SEA_FLOODS") != 0) ? 0 : 1);
+	}
+	return (iSkips != 0);
+#endif
+}
+
+bool KmodPathFinder::IsSeaApart(int x1, int y1, int x2, int y2) const
+{
+	if (settings.pGroup->getDomainType() != DOMAIN_SEA)
+	{
+		return false;
+	}
+
+	for (CLLNode<IDInfo>* pUnitNode = settings.pGroup->headUnitNode(); pUnitNode != NULL; pUnitNode = settings.pGroup->nextUnitNode(pUnitNode))
+	{
+		const CvUnit* pUnit = ::getUnit(pUnitNode->m_data);
+		if ((pUnit->getDomainType() != DOMAIN_SEA) || pUnit->canMoveAllTerrain())
+		{
+			return false;
+		}
+	}
+
+	return GC.getMapINLINE().isSeaReachApart(GC.getMapINLINE().plotSorenINLINE(x1, y1), GC.getMapINLINE().plotSorenINLINE(x2, y2));
+}
+
 bool KmodPathFinder::GeneratePath(int x1, int y1, int x2, int y2)
 {
 	PROFILE_FUNC();
@@ -219,6 +265,28 @@ bool KmodPathFinder::GeneratePath(int x1, int y1, int x2, int y2)
 #endif
 		return false;
 	}
+
+	// see pathSeaSkips()
+#ifdef BRIDGED_PROFILE
+	bool bProfileSeaApart = false;
+#endif
+	if (pathSeaSkips())
+	{
+		if (IsSeaApart(x1, y1, x2, y2))
+		{
+#ifdef BRIDGED_PROFILE
+			static BridgedProfileSample aSkipped[2] = { { "path sea: requests not searched" }, { "path sea: requests not searched, with a turn limit" } };
+			bridgedProfileAdd(&aSkipped[(settings.iMaxPath < 0) ? 0 : 1], bridgedProfileTicks() - uiProfileRequestStart);
+#endif
+			return false;
+		}
+	}
+#ifdef BRIDGED_PROFILE
+	else
+	{
+		bProfileSeaApart = IsSeaApart(x1, y1, x2, y2);
+	}
+#endif
 
 	// PATH_STOCK_STEPS is a global define that leaves the path functions looking everything
 	// up for every step, as the stock code does. The paths are the same either way.
@@ -482,6 +550,79 @@ bool KmodPathFinder::GeneratePath(int x1, int y1, int x2, int y2)
 				const int iLimit = ((settings.iMaxPath < 0) ? 0 : ((end_node == NULL) ? 1 : 2));
 				bridgedProfileAdd(&aByLimit[iLimit], uiRequestTicks);
 
+				// by whether the areas of the two ends would have ruled the path out without
+				// a search: a land group's two plots in other areas; a sea group's destination
+				// neither in a water area the group's plot is in or next to, nor next to one
+				{
+					static BridgedProfileSample aByArea[2][2][3];
+					static const char* const aszDomain[2] = { "land", "sea" };
+					static const char* const aszArea[2] = { "areas meet", "areas apart" };
+					static const char* const aszLimit[3] = { "no turn limit", "not reached in limit", "reached in more turns" };
+					const DomainTypes eFailDomain = settings.pGroup->getDomainType();
+					if ((eFailDomain == DOMAIN_LAND) || (eFailDomain == DOMAIN_SEA))
+					{
+						const CvPlot* pFailFrom = GC.getMapINLINE().plotSorenINLINE(x1, y1);
+						const CvPlot* pFailTo = GC.getMapINLINE().plotSorenINLINE(x2, y2);
+						bool bMeet = false;
+						if (eFailDomain == DOMAIN_LAND)
+						{
+							bMeet = (pFailFrom->getArea() == pFailTo->getArea());
+						}
+						else
+						{
+							int aiFromAreas[NUM_DIRECTION_TYPES + 1];
+							int iFromAreas = 0;
+							if (pFailFrom->isWater())
+							{
+								aiFromAreas[iFromAreas++] = pFailFrom->getArea();
+							}
+							else
+							{
+								for (int iDir = 0; iDir < NUM_DIRECTION_TYPES; iDir++)
+								{
+									const CvPlot* pAdj = plotDirection(x1, y1, (DirectionTypes)iDir);
+									if ((pAdj != NULL) && pAdj->isWater())
+									{
+										aiFromAreas[iFromAreas++] = pAdj->getArea();
+									}
+								}
+							}
+							for (int iFrom = 0; (iFrom < iFromAreas) && !bMeet; iFrom++)
+							{
+								if (pFailTo->isWater())
+								{
+									bMeet = (pFailTo->getArea() == aiFromAreas[iFrom]);
+								}
+								else
+								{
+									bMeet = pFailTo->isAdjacentToArea(aiFromAreas[iFrom]);
+								}
+							}
+						}
+						BridgedProfileSample& kArea = aByArea[(eFailDomain == DOMAIN_LAND) ? 0 : 1][bMeet ? 0 : 1][iLimit];
+						if (!kArea.bRegistered)
+						{
+							char szAreaName[64];
+							sprintf(szAreaName, "path fail %s, %s, %s", aszDomain[(eFailDomain == DOMAIN_LAND) ? 0 : 1], aszArea[bMeet ? 0 : 1], aszLimit[iLimit]);
+							kArea.szName = szAreaName;
+						}
+						bridgedProfileAdd(&kArea, uiRequestTicks);
+
+						static std::map<int, BridgedProfileSample> aApartSites;
+						if (!bMeet)
+						{
+							BridgedProfileSample& kApartSite = aApartSites[(g_szPathProbeFunction != NULL) ? g_iPathProbeLine : 0];
+							if (!kApartSite.bRegistered)
+							{
+								char szApartName[64];
+								sprintf(szApartName, "path fail apart %.38s:%d", ((g_szPathProbeFunction != NULL) ? g_szPathProbeFunction : "elsewhere"), g_iPathProbeLine);
+								kApartSite.szName = szApartName;
+							}
+							bridgedProfileAdd(&kApartSite, uiRequestTicks);
+						}
+					}
+				}
+
 				static std::map<int, BridgedProfileSample> aFailSites;
 				BridgedProfileSample& kFailSite = aFailSites[(g_szPathProbeFunction != NULL) ? g_iPathProbeLine : 0];
 				if (!kFailSite.bRegistered)
@@ -493,6 +634,14 @@ bool KmodPathFinder::GeneratePath(int x1, int y1, int x2, int y2)
 				bridgedProfileAdd(&kFailSite, uiRequestTicks);
 			}
 		}
+	}
+#endif
+
+#ifdef BRIDGED_PROFILE
+	if (bProfileSeaApart)
+	{
+		static BridgedProfileSample aVerify[2] = { { "path sea check: no path, as the seas say" }, { "path sea check: SEAS APART, BUT THERE IS A PATH" } };
+		bridgedProfileAdd(&aVerify[(end_node && (settings.iMaxPath < 0 || end_node->m_iData2 <= settings.iMaxPath)) ? 1 : 0], 0, 1);
 	}
 #endif
 
