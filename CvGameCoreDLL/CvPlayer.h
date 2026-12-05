@@ -5,6 +5,7 @@
 #ifndef CIV4_PLAYER_H
 #define CIV4_PLAYER_H
 
+#include <map>
 #include "CvCityAI.h"
 #include "CvUnitAI.h"
 #include "CvSelectionGroupAI.h"
@@ -1221,6 +1222,13 @@ protected:
 	int** m_ppaaiImprovementYieldChange;
 
 	CLinkList<int> m_groupCycle;
+	// Where each group is in m_groupCycle, by group ID: see updateGroupCycle(). Not saved.
+	// m_bGroupCyclePlaces is false while the list is not known to hold each ID once.
+	std::map<int, CLLNode<int>*> m_groupCyclePlaces;
+	bool m_bGroupCyclePlaces;
+	void resetGroupCyclePlaces();
+	CLLNode<int>* findGroupCyclePlace(int iID) const;
+	void noteGroupCyclePlace(CLLNode<int>* pNode);
 
 	CLinkList<TechTypes> m_researchQueue;
 

@@ -342,6 +342,7 @@ void CvPlayer::uninit()
 	}
 
 	m_groupCycle.clear();
+	resetGroupCyclePlaces();
 
 	m_researchQueue.clear();
 
@@ -11812,6 +11813,64 @@ void CvPlayer::changeImprovementYieldChange(ImprovementTypes eIndex1, YieldTypes
 
 
 // XXX should pUnit be a CvSelectionGroup???
+// GROUP_CYCLE_SCAN is a global define. Set, a group's place in the cycle list is looked for
+// by going through the list, as the stock code does. The list comes out the same either way.
+static bool isGroupCycleScanned()
+{
+	static int iScan = -1;
+	if (iScan == -1)
+	{
+		iScan = ((GC.getDefineINT("GROUP_CYCLE_SCAN") != 0) ? 1 : 0);
+	}
+	return (iScan != 0);
+}
+
+
+// m_groupCyclePlaces is made again from the list: after the list is cleared or loaded.
+void CvPlayer::resetGroupCyclePlaces()
+{
+	m_groupCyclePlaces.clear();
+	m_bGroupCyclePlaces = true;
+
+	for (CLLNode<int>* pNode = headGroupCycleNode(); pNode != NULL; pNode = nextGroupCycleNode(pNode))
+	{
+		noteGroupCyclePlace(pNode);
+	}
+}
+
+
+CLLNode<int>* CvPlayer::findGroupCyclePlace(int iID) const
+{
+	std::map<int, CLLNode<int>*>::const_iterator it = m_groupCyclePlaces.find(iID);
+	return ((it != m_groupCyclePlaces.end()) ? it->second : NULL);
+}
+
+
+// A node has been added to the list. If its ID is in the list already, "the first node with
+// this ID" is no longer what the places hold, and the list is gone through from then on.
+void CvPlayer::noteGroupCyclePlace(CLLNode<int>* pNode)
+{
+	if (!m_bGroupCyclePlaces)
+	{
+		return;
+	}
+
+	if (!(m_groupCyclePlaces.insert(std::make_pair(pNode->m_data, pNode)).second))
+	{
+		m_bGroupCyclePlaces = false;
+		m_groupCyclePlaces.clear();
+	}
+}
+
+
+// The stock code goes through the whole cycle list up to three times for every plot a unit
+// moves: to take the unit's group out, and to find the group to put it back in front of.
+// Late in a game a player has some hundreds of groups. Here the node of each group is kept
+// by group ID (m_groupCyclePlaces), so that taking a group out needs no search, and neither
+// does putting it back when another group's head unit stands on the unit's plot: the stock
+// search then ends at the first node whose group has that unit as its head, and a unit is
+// the head of its own group only. Only the search for the nearest group, when the unit is
+// alone on its plot, still goes through the list.
 void CvPlayer::updateGroupCycle(CvUnit* pUnit)
 {
 	CLLNode<IDInfo>* pUnitNode;
@@ -11833,7 +11892,21 @@ void CvPlayer::updateGroupCycle(CvUnit* pUnit)
 
 	FAssertMsg(pUnit->getGroup() != NULL, "Unit->getGroup() is not assigned a valid value");
 
+#ifdef BRIDGED_PROFILE
+	unsigned int uiCycleNodes = 0;
+	{
+		static BridgedProfileSample aHead[2] = { { "group cycle: unit is its group's head" }, { "group cycle: unit is not its group's head" } };
+		bridgedProfileAdd(&aHead[pUnit->isGroupHead() ? 0 : 1], 0, 1);
+	}
+	const unsigned long long uiCycleStart = bridgedProfileTicks();
+#endif
 	removeGroupCycle(pUnit->getGroupID());
+#ifdef BRIDGED_PROFILE
+	{
+		static BridgedProfileSample kRemove = { "group cycle: group taken out of the list" };
+		bridgedProfileAdd(&kRemove, bridgedProfileTicks() - uiCycleStart);
+	}
+#endif
 
 	pPlot = pUnit->plot();
 
@@ -11864,65 +11937,144 @@ void CvPlayer::updateGroupCycle(CvUnit* pUnit)
 		}
 	}
 
-	pSelectionGroupNode = headGroupCycleNode();
-
 	iBestValue = MAX_INT;
 	pBestSelectionGroupNode = NULL;
 
-	while (pSelectionGroupNode != NULL)
+	const bool bPlaces = (m_bGroupCyclePlaces && !isGroupCycleScanned() && ((pBeforeUnit != NULL) || (pAfterUnit != NULL)));
+
+	if (bPlaces)
 	{
-		pLoopSelectionGroup = getSelectionGroup(pSelectionGroupNode->m_data);
-		FAssertMsg(pLoopSelectionGroup != NULL, "LoopSelectionGroup is not assigned a valid value");
+		// the node of the group whose head is the unit found on the plot, if this player
+		// has such a group and it is in the list (the unit's own group has just left it)
+		const CvUnit* pMarkUnit = ((pBeforeUnit != NULL) ? pBeforeUnit : pAfterUnit);
 
-		pHeadUnit = pLoopSelectionGroup->getHeadUnit();
-
-		if (pHeadUnit != NULL)
+		if (pMarkUnit->getOwnerINLINE() == getID())
 		{
-			if (pBeforeUnit != NULL)
-			{
-				if (pBeforeUnit == pHeadUnit)
-				{
-					pBestSelectionGroupNode = pSelectionGroupNode;
-					break;
-				}
-			}
-			else if (pAfterUnit != NULL)
-			{
-				if (pAfterUnit == pHeadUnit)
-				{
-					pBestSelectionGroupNode = nextGroupCycleNode(pSelectionGroupNode);
-					break;
-				}
-			}
-			else
-			{
-				iValue = plotDistance(pUnit->getX_INLINE(), pUnit->getY_INLINE(), pHeadUnit->getX_INLINE(), pHeadUnit->getY_INLINE());
+			CLLNode<int>* pMarkNode = findGroupCyclePlace(pMarkUnit->getGroupID());
 
-				if (iValue < iBestValue)
-				{
-					iBestValue = iValue;
-					pBestSelectionGroupNode = pSelectionGroupNode;
-				}
+			if (pMarkNode != NULL)
+			{
+				pBestSelectionGroupNode = ((pBeforeUnit != NULL) ? pMarkNode : nextGroupCycleNode(pMarkNode));
 			}
 		}
-
-		pSelectionGroupNode = nextGroupCycleNode(pSelectionGroupNode);
 	}
+
+#ifdef BRIDGED_PROFILE
+	// GROUP_CYCLE_VERIFY: a global define for profile builds. Set, the list is gone through
+	// as well, and the two places are compared: the rows "group cycle verify: ...".
+	static int iVerify = -1;
+	if (iVerify == -1)
+	{
+		iVerify = ((GC.getDefineINT("GROUP_CYCLE_VERIFY") != 0) ? 1 : 0);
+	}
+	CLLNode<int>* const pPlaceNode = pBestSelectionGroupNode;
+	if (!bPlaces || (iVerify != 0))
+#else
+	if (!bPlaces)
+#endif
+	{
+		pBestSelectionGroupNode = NULL;
+		pSelectionGroupNode = headGroupCycleNode();
+
+		while (pSelectionGroupNode != NULL)
+		{
+#ifdef BRIDGED_PROFILE
+			uiCycleNodes++;
+#endif
+			pLoopSelectionGroup = getSelectionGroup(pSelectionGroupNode->m_data);
+			FAssertMsg(pLoopSelectionGroup != NULL, "LoopSelectionGroup is not assigned a valid value");
+
+			pHeadUnit = pLoopSelectionGroup->getHeadUnit();
+
+			if (pHeadUnit != NULL)
+			{
+				if (pBeforeUnit != NULL)
+				{
+					if (pBeforeUnit == pHeadUnit)
+					{
+						pBestSelectionGroupNode = pSelectionGroupNode;
+						break;
+					}
+				}
+				else if (pAfterUnit != NULL)
+				{
+					if (pAfterUnit == pHeadUnit)
+					{
+						pBestSelectionGroupNode = nextGroupCycleNode(pSelectionGroupNode);
+						break;
+					}
+				}
+				else
+				{
+					iValue = plotDistance(pUnit->getX_INLINE(), pUnit->getY_INLINE(), pHeadUnit->getX_INLINE(), pHeadUnit->getY_INLINE());
+
+					if (iValue < iBestValue)
+					{
+						iBestValue = iValue;
+						pBestSelectionGroupNode = pSelectionGroupNode;
+					}
+				}
+			}
+
+			pSelectionGroupNode = nextGroupCycleNode(pSelectionGroupNode);
+		}
+	}
+
+#ifdef BRIDGED_PROFILE
+	if (bPlaces && (iVerify != 0))
+	{
+		static BridgedProfileSample aVerify[2] = { { "group cycle verify: same place" }, { "group cycle verify: PLACE DIFFERS" } };
+		bridgedProfileAdd(&aVerify[(pPlaceNode == pBestSelectionGroupNode) ? 0 : 1], 0, 1);
+	}
+	{
+		static BridgedProfileSample aCase[4] = {
+			{ "group cycle case: a head on the plot, found in the list" }, { "group cycle case: a head on the plot, not in the list" },
+			{ "group cycle case: nearest group" }, { "group cycle case: list empty" } };
+		const int iCase = (((pBeforeUnit != NULL) || (pAfterUnit != NULL)) ? ((pBestSelectionGroupNode != NULL) ? 0 : 1) : ((pBestSelectionGroupNode != NULL) ? 2 : 3));
+		bridgedProfileAdd(&aCase[iCase], bridgedProfileTicks() - uiCycleStart, uiCycleNodes);
+		static BridgedProfileSample aCaseCalls[4] = {
+			{ "group cycle calls: a head on the plot, found in the list" }, { "group cycle calls: a head on the plot, not in the list" },
+			{ "group cycle calls: nearest group" }, { "group cycle calls: list empty" } };
+		bridgedProfileAdd(&aCaseCalls[iCase], 0, 1);
+	}
+#endif
 
 	if (pBestSelectionGroupNode != NULL)
 	{
 		m_groupCycle.insertBefore(pUnit->getGroupID(), pBestSelectionGroupNode);
+		noteGroupCyclePlace(previousGroupCycleNode(pBestSelectionGroupNode));
 	}
 	else
 	{
 		m_groupCycle.insertAtEnd(pUnit->getGroupID());
+		noteGroupCyclePlace(tailGroupCycleNode());
 	}
+#ifdef BRIDGED_PROFILE
+	{
+		static BridgedProfileSample kNodes = { "group cycle: whole update; calls = groups looked at" };
+		bridgedProfileAdd(&kNodes, bridgedProfileTicks() - uiCycleStart, uiCycleNodes);
+		static BridgedProfileSample kSize = { "group cycle: groups in the list; calls = groups" };
+		bridgedProfileAdd(&kSize, 0, m_groupCycle.getLength());
+	}
+#endif
 }
 
 
 void CvPlayer::removeGroupCycle(int iID)
 {
 	CLLNode<int>* pSelectionGroupNode;
+
+	if (m_bGroupCyclePlaces && !isGroupCycleScanned())
+	{
+		// each ID is in the list once at most, so this is the first node with the ID
+		pSelectionGroupNode = findGroupCyclePlace(iID);
+
+		if (pSelectionGroupNode != NULL)
+		{
+			deleteGroupCycleNode(pSelectionGroupNode);
+		}
+		return;
+	}
 
 	pSelectionGroupNode = headGroupCycleNode();
 
@@ -11943,6 +12095,14 @@ void CvPlayer::removeGroupCycle(int iID)
 
 CLLNode<int>* CvPlayer::deleteGroupCycleNode(CLLNode<int>* pNode)
 {
+	if (m_bGroupCyclePlaces)
+	{
+		std::map<int, CLLNode<int>*>::iterator it = m_groupCyclePlaces.find(pNode->m_data);
+		if ((it != m_groupCyclePlaces.end()) && (it->second == pNode))
+		{
+			m_groupCyclePlaces.erase(it);
+		}
+	}
 	return m_groupCycle.deleteNode(pNode);
 }
 
@@ -15951,6 +16111,7 @@ void CvPlayer::read(FDataStreamBase* pStream)
 	}
 
 	m_groupCycle.Read(pStream);
+	resetGroupCyclePlaces();
 	m_researchQueue.Read(pStream);
 
 	{
