@@ -69,6 +69,12 @@ elseif(BRIDGED_TIER STREQUAL "3")
 elseif(NOT BRIDGED_TIER STREQUAL "2")
   message(FATAL_ERROR "BRIDGED_TIER must be 1, 2 or 3")
 endif()
+# Compile switches that take a rule out of the game, such as NO_GLOBAL_WARMING
+# (tools/build_dll.py --macro NAME). A DLL built with one plays a game of its own.
+set(BRIDGED_MACROS "" CACHE STRING "Extra preprocessor macros for the DLL, separated by semicolons")
+if(BRIDGED_MACROS)
+  target_compile_definitions(CvGameCoreDLL PRIVATE ${BRIDGED_MACROS})
+endif()
 target_include_directories(CvGameCoreDLL PRIVATE "${compat_dir}" "${compat_dir}/include-2")
 target_include_directories(CvGameCoreDLL SYSTEM PRIVATE
   "${compat_dir}/include-2/Boost-1.32.0/include"

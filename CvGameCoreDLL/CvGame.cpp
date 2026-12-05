@@ -20,6 +20,7 @@
 #include "CvInfos.h"
 #include "CvPopupInfo.h"
 #include "FProfiler.h"
+#include "ProbeLap.h"
 #include "CvReplayInfo.h"
 #include "CvGameTextMgr.h"
 #include <set>
@@ -6198,13 +6199,25 @@ void CvGame::doTurn()
 
 	{
 		GAME_TURN_PART("global warming, holy cities, headquarters, votes");
-		doGlobalWarming();
+		{
+			GAME_TURN_PART("global warming");
+			doGlobalWarming();
+		}
 
-		doHolyCity();
+		{
+			GAME_TURN_PART("holy cities");
+			doHolyCity();
+		}
 
-		doHeadquarters();
+		{
+			GAME_TURN_PART("headquarters");
+			doHeadquarters();
+		}
 
-		doDiploVote();
+		{
+			GAME_TURN_PART("votes");
+			doDiploVote();
+		}
 	}
 
 	gDLL->getInterfaceIFace()->setEndTurnMessage(false);
@@ -6332,6 +6345,27 @@ void CvGame::doDeals()
 
 void CvGame::doGlobalWarming()
 {
+#ifdef NO_GLOBAL_WARMING
+	// A compile switch: with NO_GLOBAL_WARMING defined (tools/build_dll.py --macro
+	// NO_GLOBAL_WARMING) the game has no global warming at all. No random number is drawn for
+	// it either, so such a DLL does not play the game a DLL without the switch plays.
+	return;
+#else
+	// The exe redraws the terrain of a plot that turns to desert (RebuildPlot), which takes
+	// it about 11 ms a plot on a huge map. Here that waits until every plot of the turn has
+	// changed, and each plot is then redrawn once. The exe takes as long for each plot
+	// redrawn that way as it did before, so this saves time only when a plot is struck twice.
+	// GLOBAL_WARMING_REDRAW_MARK is a global define: set, the plots are not redrawn; their
+	// textures are marked as changed (MarkPlotTextureAsDirty), which takes no time here.
+	// What the exe then shows for such a plot has not been looked at in a game.
+	static int iRedrawMark = -1;
+	if (iRedrawMark == -1)
+	{
+		iRedrawMark = ((GC.getDefineINT("GLOBAL_WARMING_REDRAW_MARK") != 0) ? 1 : 0);
+	}
+	std::vector<CvPlot*> apRedrawPlots;
+
+	PROBE_LAP_START(kLap)
 	int iGlobalWarmingDefense = 0;
 	for (int i = 0; i < GC.getMapINLINE().numPlotsINLINE(); ++i)
 	{
@@ -6350,6 +6384,7 @@ void CvGame::doGlobalWarming()
 	}
 	iGlobalWarmingDefense = iGlobalWarmingDefense * GC.getDefineINT("GLOBAL_WARMING_FOREST") / std::max(1, GC.getMapINLINE().getLandPlots());
 
+	PROBE_LAP(kLap, "global warming: forests counted over the map")
 	int iUnhealthWeight = GC.getDefineINT("GLOBAL_WARMING_UNHEALTH_WEIGHT");
 	int iGlobalWarmingValue = 0;
 	for (int iPlayer = nextPlayerSlotInUse(-1, MAX_PLAYERS); iPlayer < MAX_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_PLAYERS))
@@ -6368,6 +6403,15 @@ void CvGame::doGlobalWarming()
 
 	iGlobalWarmingValue += getNukesExploded() * GC.getDefineINT("GLOBAL_WARMING_NUKE_WEIGHT") / 100;
 
+	PROBE_LAP(kLap, "global warming: cities' bad health added up")
+#ifdef BRIDGED_PROFILE
+	{
+		static BridgedProfileSample kTries = { "global warming: strikes tried; calls = tries" };
+		bridgedProfileAdd(&kTries, 0, std::max(0, iGlobalWarmingValue));
+		static BridgedProfileSample kNukes = { "global warming: nukes exploded so far; calls = nukes" };
+		bridgedProfileAdd(&kNukes, 0, getNukesExploded());
+	}
+#endif
 	TerrainTypes eWarmingTerrain = ((TerrainTypes)(GC.getDefineINT("GLOBAL_WARMING_TERRAIN")));
 
 	for (int iI = 0; iI < iGlobalWarmingValue; iI++)
@@ -6375,6 +6419,7 @@ void CvGame::doGlobalWarming()
 		if (getSorenRandNum(100, "Global Warming") + iGlobalWarmingDefense < GC.getDefineINT("GLOBAL_WARMING_PROB"))
 		{
 			CvPlot* pPlot = GC.getMapINLINE().syncRandPlot(RANDPLOT_LAND | RANDPLOT_NOT_CITY);
+			PROBE_LAP(kLap, "global warming: draws and the random plot")
 
 			if (pPlot != NULL)
 			{
@@ -6385,6 +6430,7 @@ void CvGame::doGlobalWarming()
 					if (pPlot->getFeatureType() != GC.getDefineINT("NUKE_FEATURE"))
 					{
 						pPlot->setFeatureType(NO_FEATURE);
+						PROBE_LAP(kLap, "global warming: feature removed")
 						bChanged = true;
 					}
 				}
@@ -6392,16 +6438,32 @@ void CvGame::doGlobalWarming()
 				{
 					if (pPlot->calculateTotalBestNatureYield(NO_TEAM) > 1)
 					{
-						pPlot->setTerrainType(eWarmingTerrain);
+						if (!GC.getTerrainInfo(eWarmingTerrain).isWater())
+						{
+							// (a plot that turns to water is another matter: the stock way)
+							pPlot->setTerrainType(eWarmingTerrain, true, false);
+							if (std::find(apRedrawPlots.begin(), apRedrawPlots.end(), pPlot) == apRedrawPlots.end())
+							{
+								apRedrawPlots.push_back(pPlot);
+							}
+						}
+						else
+						{
+							pPlot->setTerrainType(eWarmingTerrain);
+						}
+						PROBE_LAP(kLap, "global warming: terrain changed")
 						bChanged = true;
 					}
 				}
 
+				PROBE_LAP(kLap, "global warming: feature or terrain set")
 				if (bChanged)
 				{
 					pPlot->setImprovementType(NO_IMPROVEMENT);
+					PROBE_LAP(kLap, "global warming: improvement removed")
 
 					CvCity* pCity = GC.getMapINLINE().findCity(pPlot->getX_INLINE(), pPlot->getY_INLINE());
+					PROBE_LAP(kLap, "global warming: nearest city found")
 					if (pCity != NULL)
 					{
 						if (pPlot->isVisible(pCity->getTeam(), false))
@@ -6414,6 +6476,29 @@ void CvGame::doGlobalWarming()
 			}
 		}
 	}
+	PROBE_LAP(kLap, "global warming: messages and the rest")
+
+	if (GC.IsGraphicsInitialized())
+	{
+		// (One RebuildAllPlots() for the turn was tried: about 500 ms a call on a huge map.)
+		for (size_t i = 0; i < apRedrawPlots.size(); i++)
+		{
+			if (iRedrawMark != 0)
+			{
+				gDLL->getEngineIFace()->MarkPlotTextureAsDirty(apRedrawPlots[i]->getX_INLINE(), apRedrawPlots[i]->getY_INLINE());
+				PROBE_LAP(kLap, "global warming: textures marked as changed")
+				continue;
+			}
+			gDLL->getEngineIFace()->RebuildPlot(apRedrawPlots[i]->getX_INLINE(), apRedrawPlots[i]->getY_INLINE(), false, true);
+#ifdef BRIDGED_PROFILE
+			{
+				static BridgedProfileSample aRedraw[2] = { { "global warming: exe redraws the turn's first plot" }, { "global warming: exe redraws a later plot of the turn" } };
+				kLap.lap(&aRedraw[(i == 0) ? 0 : 1]);
+			}
+#endif
+		}
+	}
+#endif	// NO_GLOBAL_WARMING
 }
 
 

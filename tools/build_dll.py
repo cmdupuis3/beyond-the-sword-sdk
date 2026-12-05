@@ -50,9 +50,16 @@ def main():
                           'instead of the one in the repository (pgo/CvGameCoreDLL.profdata)')
     pgo.add_argument('--no-pgo', action='store_true',
                      help='do not optimise with a profile (a --profile build does not anyway)')
+    parser.add_argument('--macro', action='append', default=[], metavar='NAME',
+                        help='define a compile switch that takes a rule out of the game; may be given '
+                             'more than once. NO_GLOBAL_WARMING: the game has no global warming. '
+                             'The name is added to the default output directory')
     parser.add_argument('--jobs', type=int, default=4)
     parser.add_argument('--cmake', default='cmake')
     args = parser.parse_args()
+    for macro in args.macro:
+        if not re.fullmatch(r'[A-Z][A-Z0-9_]*', macro):
+            parser.error(f'not a macro name: {macro}')
     # The build is optimised with the profile kept in the repository unless told otherwise.
     # A --profile build is not: its timing scopes change the hottest functions, about 420
     # of them, so that profile does not fit them and they would be optimised without it.
@@ -71,6 +78,8 @@ def main():
             name += '-no-pgo'
         if args.tier != 2:
             name += f'-tier{args.tier}'
+        for macro in sorted(args.macro):
+            name += '-' + macro.lower().replace('_', '-')
         args.output_dir = ROOT / (name + ('-profile' if args.profile else ''))
     tier_macro = {1: 'REPRODUCE_BTS', 3: 'NON_DETERMINISM_OK'}.get(args.tier)
     for name, path in support.dependency_paths(args.deps_dir).items():
@@ -127,6 +136,7 @@ def main():
                      '-DCMAKE_BUILD_TYPE=Release', '-DPython3_EXECUTABLE=' + Path(sys.executable).as_posix(),
                      '-DBRIDGED_PROFILE=' + ('ON' if args.profile else 'OFF'),
                      '-DBRIDGED_TIER=' + str(args.tier),
+                     '-DBRIDGED_MACROS=' + ';'.join(sorted(args.macro)),
                      '-DBRIDGED_LTO=' + ('ON' if args.lto else 'OFF'),
                      '-DBRIDGED_PGO=' + ('TRAIN' if args.pgo_train else 'USE' if args.pgo_use else 'OFF'),
                      '-DBRIDGED_PGO_PROFILE=' + (args.pgo_use.resolve().as_posix() if args.pgo_use else ''),
