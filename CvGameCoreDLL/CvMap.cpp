@@ -125,6 +125,9 @@ void CvMap::reset(CvMapInitData* pInitInfo)
 	//--------------------------------
 	// Uninit class
 	uninit();
+	m_bSeasDirty = true;
+	m_iNumSeas = 0;
+	m_aiSea.clear();
 	m_bSymbolsDeferred = false;
 	m_bSymbolsDirty = false;
 	m_bSymbolsStale = false;
@@ -1423,6 +1426,7 @@ void CvMap::recalculateAreas()
 	m_areas.removeAll();
 
 	calculateAreas();
+	m_bSeasDirty = true;
 }
 
 
@@ -1618,6 +1622,7 @@ void CvMap::read(FDataStreamBase* pStream)
 		noteRoute(m_pMapPlots[iI].getRouteType());
 	}
 	setFoundValuesAllDirty();
+	m_bSeasDirty = true;
 }
 
 // save object to a stream
@@ -2135,6 +2140,134 @@ void CvMap::changeBlockOwnedPlots(int iX, int iY, TeamTypes eTeam, int iChange)
 
 
 // a unit of any kind has come to the plot or left it
+// Seas. The game's areas say which water plots touch, but a ship can also pass through a
+// city or a fort that lies between two bodies of water. A sea here is a set of plots a ship
+// could possibly get about in: water plots, and land plots with a city or with an
+// improvement that acts as a city, joined wherever two of them are neighbours. Whose the
+// cities and forts are, borders, ice and the rule against cutting a corner between two land
+// plots are all left out, so a sea is never smaller than what any ship can reach. Two plots
+// in different seas therefore have no sea path between them, whoever asks.
+//
+// m_aiSea has the sea of each such plot and -1 for the rest of the land. It is made again,
+// when next asked for, after a plot changes between land and water, a city is founded or
+// removed, or a fort is built or removed. Nothing here is saved.
+void CvMap::updateSeas()
+{
+	const int iNumPlots = numPlotsINLINE();
+	std::vector<int> aiStack;
+
+	m_aiSea.assign(iNumPlots, -1);
+	m_iNumSeas = 0;
+
+	// -2 marks a plot that belongs to some sea not yet numbered
+	for (int iPlot = 0; iPlot < iNumPlots; iPlot++)
+	{
+		const CvPlot* pPlot = plotByIndexINLINE(iPlot);
+		if (pPlot->isWater() || pPlot->isCity(true))
+		{
+			m_aiSea[iPlot] = -2;
+		}
+	}
+
+	for (int iPlot = 0; iPlot < iNumPlots; iPlot++)
+	{
+		if (m_aiSea[iPlot] != -2)
+		{
+			continue;
+		}
+
+		const int iSea = m_iNumSeas++;
+		m_aiSea[iPlot] = iSea;
+		aiStack.push_back(iPlot);
+
+		while (!aiStack.empty())
+		{
+			const CvPlot* pPlot = plotByIndexINLINE(aiStack.back());
+			aiStack.pop_back();
+
+			for (int iDirection = 0; iDirection < NUM_DIRECTION_TYPES; iDirection++)
+			{
+				const CvPlot* pAdjacentPlot = plotDirection(pPlot->getX_INLINE(), pPlot->getY_INLINE(), (DirectionTypes)iDirection);
+				if (pAdjacentPlot != NULL)
+				{
+					const int iAdjacent = plotNumINLINE(pAdjacentPlot->getX_INLINE(), pAdjacentPlot->getY_INLINE());
+					if (m_aiSea[iAdjacent] == -2)
+					{
+						m_aiSea[iAdjacent] = iSea;
+						aiStack.push_back(iAdjacent);
+					}
+				}
+			}
+		}
+	}
+
+	m_bSeasDirty = false;
+
+#ifdef BRIDGED_PROFILE
+	{
+		static BridgedProfileSample kSeas = { "seas: worked out; calls = seas found" };
+		bridgedProfileAdd(&kSeas, 0, m_iNumSeas);
+		static BridgedProfileSample kTimes = { "seas: worked out" };
+		bridgedProfileAdd(&kTimes, 0, 1);
+	}
+#endif
+}
+
+
+int CvMap::getNumSeas()
+{
+	if (m_bSeasDirty)
+	{
+		updateSeas();
+	}
+	return m_iNumSeas;
+}
+
+
+// True if no ship can get from one plot to the other: the first is in a sea, and the second
+// is in another one or, being land a ship cannot stand on, has no neighbour in that sea
+// (a ship can unload onto such a plot from a neighbour). False says nothing: there may or
+// may not be a path. While threads are at work the seas are not made again; if they are
+// out of date then, the answer is false.
+bool CvMap::isSeaReachApart(const CvPlot* pFromPlot, const CvPlot* pToPlot)
+{
+	if (m_bSeasDirty)
+	{
+		if (BridgedThreads::g_lBurstActive != 0)
+		{
+			return false;
+		}
+		updateSeas();
+	}
+
+	const int iFromSea = m_aiSea[plotNumINLINE(pFromPlot->getX_INLINE(), pFromPlot->getY_INLINE())];
+	if (iFromSea < 0)
+	{
+		return false;
+	}
+
+	const int iToSea = m_aiSea[plotNumINLINE(pToPlot->getX_INLINE(), pToPlot->getY_INLINE())];
+	if (iToSea >= 0)
+	{
+		return (iToSea != iFromSea);
+	}
+
+	for (int iDirection = 0; iDirection < NUM_DIRECTION_TYPES; iDirection++)
+	{
+		const CvPlot* pAdjacentPlot = plotDirection(pToPlot->getX_INLINE(), pToPlot->getY_INLINE(), (DirectionTypes)iDirection);
+		if (pAdjacentPlot != NULL)
+		{
+			if (m_aiSea[plotNumINLINE(pAdjacentPlot->getX_INLINE(), pAdjacentPlot->getY_INLINE())] == iFromSea)
+			{
+				return false;
+			}
+		}
+	}
+
+	return true;
+}
+
+
 void CvMap::changeBlockAllUnits(int iX, int iY, int iChange)
 {
 	if (m_bTeamIndexDirty)

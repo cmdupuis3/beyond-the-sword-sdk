@@ -37,6 +37,7 @@
 | [Moving groups keep their path](moving-groups-keep-path.md) | 2 | grows | late | medium |
 | [Path searches the AI can do without](path-search-trimming.md) | 2 | grows | late | medium |
 | [Path searches head for the destination](path-heuristic-weight.md) | 2 | grows | not measured | medium |
+| [Sea searches to another sea left out](sea-searches-skipped.md) | 2 | flat | late | medium |
 | [Targets valued before their path is searched for](path-value-bounds.md) | 2 | grows | not measured | medium |
 | [City-site plan kept by players without a settler](found-plan-kept.md) | 2 | flat | not measured | medium |
 | [Citizens swapped in place](citizens-swapped-in-place.md) | 2 | flat | late | medium |
