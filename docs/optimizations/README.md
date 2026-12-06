@@ -29,6 +29,7 @@
 | [Plot group check by an in-DLL flood](plot-group-flood.md) | 1 | not measured | late | medium |
 | [Plot group resources passed to the owner's cities](plot-group-resources-to-cities.md) | 1 | grows | late | medium |
 | [Plot groups checked near what changed](plot-groups-checked-near-changes.md) | 1 | grows | late | medium |
+| [Plot groups joined near what changed](plot-groups-joined-near-changes.md) | 1 | grows | const | medium |
 | [Route-to-city check from one flood](route-to-city-flood.md) | 1 | not measured | late | medium |
 | [Score asked from Python once](score-python-once.md) | 1 | not measured | const | medium |
 | [Trade route inputs looked up once](trade-route-inputs.md) | 1 | not measured | late | medium |

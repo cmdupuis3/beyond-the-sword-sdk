@@ -215,7 +215,8 @@ namespace
 	}
 }
 
-void CvPlotGroup::connectionsChanged(const CvPlot* pPlot)
+// the plot is noted in the groups it is in
+void CvPlotGroup::noteChangedInGroups(const CvPlot* pPlot)
 {
 	const int iPlot = plotIndex(pPlot);
 
@@ -230,9 +231,20 @@ void CvPlotGroup::connectionsChanged(const CvPlot* pPlot)
 	}
 }
 
+void CvPlotGroup::connectionsChanged(const CvPlot* pPlot, TeamTypes eJoinTeam, bool bJoin)
+{
+	noteChangedInGroups(pPlot);
+
+	// whether the plot joins a group, and whether a plot next to it joins the plot's, may change
+	if (bJoin)
+	{
+		notePlotJoinAround(pPlot, 1, eJoinTeam);
+	}
+}
+
 void CvPlotGroup::connectionsChangedAround(const CvPlot* pPlot)
 {
-	connectionsChanged(pPlot);
+	noteChangedInGroups(pPlot);
 
 	for (int iI = 0; iI < NUM_DIRECTION_TYPES; iI++)
 	{
@@ -240,7 +252,38 @@ void CvPlotGroup::connectionsChangedAround(const CvPlot* pPlot)
 
 		if (pAdjacentPlot != NULL)
 		{
-			connectionsChanged(pAdjacentPlot);
+			noteChangedInGroups(pAdjacentPlot);
+		}
+	}
+
+	notePlotJoinAround(pPlot, 2);
+}
+
+void CvPlotGroup::notePlotJoinAround(const CvPlot* pPlot, int iRange, TeamTypes eTeam)
+{
+	int aiPlots[25];
+	int iNumPlots = 0;
+
+	FAssert(iRange <= 2);
+
+	for (int iDX = -iRange; iDX <= iRange; iDX++)
+	{
+		for (int iDY = -iRange; iDY <= iRange; iDY++)
+		{
+			const CvPlot* pLoopPlot = plotXY(pPlot->getX_INLINE(), pPlot->getY_INLINE(), iDX, iDY);
+
+			if (pLoopPlot != NULL)
+			{
+				aiPlots[iNumPlots++] = plotIndex(pLoopPlot);
+			}
+		}
+	}
+
+	for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
+	{
+		if ((eTeam == NO_TEAM) || (GET_PLAYER((PlayerTypes)iI).getTeam() == eTeam))
+		{
+			GET_PLAYER((PlayerTypes)iI).notePlotGroupJoin(aiPlots, iNumPlots);
 		}
 	}
 }

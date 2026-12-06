@@ -27,11 +27,21 @@ public:
 
 	// The group is known to be connected, so that recalculatePlots() need not flood it: see
 	// CvPlotGroup.cpp. None of this is saved.
-	static void connectionsChanged(const CvPlot* pPlot);		// a trade connection of the plot may be about to change
+	// a trade connection of the plot may be about to change; eJoinTeam and bJoin are for
+	// CvPlayer::updatePlotGroups(): the one team the change is for, and false if it is one
+	// that the plot's place in a network does not turn on
+	static void connectionsChanged(const CvPlot* pPlot, TeamTypes eJoinTeam = NO_TEAM, bool bJoin = true);
 	static void connectionsChangedAround(const CvPlot* pPlot);	// the same for the plot and the plots next to it
 	static void connectionsChangedEverywhere();					// a player changes team
 	static void connectionsChangedForTeam(TeamTypes eTeam);		// war, peace, terrain or river trade, a vassal, open borders
 	void forgetConnected();
+
+	// For CvPlayer::updatePlotGroups(), which visits only the plots a visit may do something on:
+	// the plots within iRange of pPlot are noted for every player, or for those of eTeam, and
+	// what the two "forget" calls above count.
+	static void notePlotJoinAround(const CvPlot* pPlot, int iRange, TeamTypes eTeam = NO_TEAM);
+	static int connectionEpoch() { return s_iConnectionEpoch; }
+	static int teamConnectionEpoch(TeamTypes eTeam) { return s_aiTeamConnectionEpoch[eTeam]; }
 
 	int getID() const;
 	void setID(int iID);
@@ -69,6 +79,7 @@ protected:
 
 	bool isKnownConnected(const CvPlot* pHead);
 	void noteChangedPlot(int iPlotIndex);
+	static void noteChangedInGroups(const CvPlot* pPlot);
 	int m_iKnownEpoch;						// s_iConnectionEpoch when last found connected; -1 if not known
 	int m_iKnownTeamEpoch;					// and s_aiTeamConnectionEpoch of the owner's team
 	int m_iKnownHead;						// the plot the group was flooded from then

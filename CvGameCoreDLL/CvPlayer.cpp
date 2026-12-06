@@ -378,6 +378,10 @@ void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 	// Uninit class
 	uninit();
 
+	m_abPlotGroupJoin.clear();
+	m_iPlotGroupJoinEpoch = -1;
+	m_iPlotGroupJoinTeamEpoch = -1;
+
 	m_iStartingX = INVALID_PLOT_COORD;
 	m_iStartingY = INVALID_PLOT_COORD;
 	m_iTotalPopulation = 0;
@@ -2680,6 +2684,51 @@ void CvPlayer::verifyCivics()
 }
 
 
+//
+// The second half of updatePlotGroups() visits every plot of the map: a plot in the player's
+// trade network joins the groups of the plots next to it that it is connected to, merging
+// them, or starts a group of its own. On nearly every plot of nearly every call nothing
+// happens: the plot is not in the network, or is in the one group it can be in. A visit does
+// nothing unless, since the plot's last visit,
+// - what its part in the network or its connections to the plots next to it are worked out
+//   from changed, on it or on a plot next to it (CvPlotGroup::connectionsChanged() and
+//   connectionsChangedAround() note the plots; the changes that have no plot, a war or a
+//   technology, are counted by connectionEpoch() and teamConnectionEpoch()),
+// - a plot next to it that had no group got one that the plot can join and that did not join
+//   the plot's: a connection may lead one way only (CvPlot::setPlotGroup()),
+// - or it lost its group (the same).
+// A visit, here or from CvPlot::updatePlotGroup(), leaves the plot with nothing to do. Only
+// the plots noted since their last visit are visited, in the order of the map as before, and
+// all of them when one of the two counts has moved. A plot noted during a call is visited in
+// that call if the call has not come to it yet, as it would have been, and in the next if not.
+//
+// PLOT_GROUP_JOIN_ALWAYS: a global define that visits every plot, as stock did.
+// PLOT_GROUP_JOIN_VERIFY: a global define for profile builds; set, every plot is visited and
+// the visits to plots not noted that did something are counted.
+//
+static bool plotGroupJoinAlways()
+{
+	static int iAlways = -1;
+	if (iAlways == -1)
+	{
+		iAlways = ((GC.getDefineINT("PLOT_GROUP_JOIN_ALWAYS") != 0) ? 1 : 0);
+	}
+	return (iAlways != 0);
+}
+
+void CvPlayer::notePlotGroupJoin(const int* aiPlots, int iNumPlots)
+{
+	const int iSize = (int)m_abPlotGroupJoin.size();	// 0 before the first visit of every plot
+
+	for (int iI = 0; iI < iNumPlots; iI++)
+	{
+		if (aiPlots[iI] < iSize)
+		{
+			m_abPlotGroupJoin[aiPlots[iI]] = 1;
+		}
+	}
+}
+
 void CvPlayer::updatePlotGroups()
 {
 	PROFILE_FUNC();
@@ -2703,10 +2752,53 @@ void CvPlayer::updatePlotGroups()
 
 	{
 		PROFILE("CvPlayer::updatePlotGroups: every plot joined");
-		for (iI = 0; iI < GC.getMapINLINE().numPlotsINLINE(); iI++)
+		CvMap& kMap = GC.getMapINLINE();
+		const int iNumPlots = kMap.numPlotsINLINE();
+		const int iEpoch = CvPlotGroup::connectionEpoch();
+		const int iTeamEpoch = CvPlotGroup::teamConnectionEpoch(getTeam());
+		const bool bAll = (plotGroupJoinAlways() || ((int)m_abPlotGroupJoin.size() != iNumPlots) || (m_iPlotGroupJoinEpoch != iEpoch) || (m_iPlotGroupJoinTeamEpoch != iTeamEpoch));
+
+		if (bAll)
 		{
-			GC.getMapINLINE().plotByIndexINLINE(iI)->updatePlotGroup(getID(), false);
+			m_abPlotGroupJoin.assign(iNumPlots, 0);
 		}
+		m_iPlotGroupJoinEpoch = iEpoch;
+		m_iPlotGroupJoinTeamEpoch = iTeamEpoch;
+
+#ifdef BRIDGED_PROFILE
+		static BridgedProfileSample aPassSamples[2] = { { "plot group join: passes over the plots noted; calls = plots visited" }, { "plot group join: passes over every plot; calls = plots visited" } };
+		static BridgedProfileSample aVerifySamples[2] = { { "plot group join verify: a plot not noted, nothing to do" }, { "plot group join verify: A PLOT NOT NOTED JOINED A GROUP" } };
+		static int iVerify = -1;
+		if (iVerify == -1)
+		{
+			iVerify = ((GC.getDefineINT("PLOT_GROUP_JOIN_VERIFY") != 0) ? 1 : 0);
+		}
+		int iVisited = 0;
+#endif
+
+		for (iI = 0; iI < iNumPlots; iI++)
+		{
+			if (bAll || (m_abPlotGroupJoin[iI] != 0))
+			{
+				kMap.plotByIndexINLINE(iI)->updatePlotGroup(getID(), false);
+#ifdef BRIDGED_PROFILE
+				iVisited++;
+#endif
+			}
+#ifdef BRIDGED_PROFILE
+			else if (iVerify != 0)
+			{
+				CvPlot* pVerifyPlot = kMap.plotByIndexINLINE(iI);
+				const CvPlotGroup* pVerifyGroup = pVerifyPlot->getPlotGroup(getID());
+				const int iVerifyGroups = getNumPlotGroups();
+				pVerifyPlot->updatePlotGroup(getID(), false);
+				bridgedProfileAdd(&aVerifySamples[((pVerifyPlot->getPlotGroup(getID()) != pVerifyGroup) || (getNumPlotGroups() != iVerifyGroups)) ? 1 : 0], 0);
+			}
+#endif
+		}
+#ifdef BRIDGED_PROFILE
+		bridgedProfileAdd(&aPassSamples[bAll ? 1 : 0], 0, iVisited);
+#endif
 	}
 
 	updateTradeRoutes();
