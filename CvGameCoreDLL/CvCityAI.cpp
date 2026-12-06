@@ -745,6 +745,7 @@ void CvCityAI::AI_chooseProduction()
 
 	m_bBuildingValueContextActive = true;
 	m_bBuildingValueContextValid = false;
+	m_acCanConstructKept.assign(GC.getNumBuildingInfos(), -1);	// see AI_canConstructKept()
 
 	CvArea* pWaterArea;
 	UnitTypes eProductionUnit;
@@ -2720,6 +2721,50 @@ BuildingTypes CvCityAI::AI_bestBuilding(int iFocusFlags, int iMaxTurns, bool bAs
 	return AI_bestBuildingThreshold(iFocusFlags, iMaxTurns, /*iMinThreshold*/ 0, bAsync, eIgnoreAdvisor);
 }
 
+//
+// Whether the city can construct a building, for AI_bestBuildingThreshold().
+//
+// AI_chooseProduction() looks for the best building several times over, once for each kind
+// it considers, and each time asks canConstruct() about every building of the civilization.
+// The answer turns on the city, its owner and the game, none of which AI_chooseProduction()
+// changes before it has chosen. So while it runs each building is asked about once.
+// Outside it nothing is kept.
+//
+// BUILDING_VERIFY: a global define for profile builds. Set, a kept answer is asked for again
+// and the calls where it differs are counted.
+//
+bool CvCityAI::AI_canConstructKept(BuildingTypes eBuilding)
+{
+	if (!m_bBuildingValueContextActive || (eBuilding < 0) || (eBuilding >= (int)m_acCanConstructKept.size()))
+	{
+		return canConstruct(eBuilding);
+	}
+
+	signed char& cKept = m_acCanConstructKept[eBuilding];
+
+#ifdef BRIDGED_PROFILE
+	static BridgedProfileSample aSamples[3] = {
+		{ "can construct for the best building: kept" }, { "can construct for the best building: asked" }, { "can construct verify: KEPT ANSWER WAS STALE" } };
+	static int iVerify = -1;
+	if (iVerify == -1)
+	{
+		iVerify = (GC.getDefineINT("BUILDING_VERIFY") != 0) ? 1 : 0;
+	}
+	bridgedProfileAdd(&aSamples[(cKept >= 0) ? 0 : 1], 0);
+	if ((cKept >= 0) && (iVerify != 0) && ((cKept != 0) != canConstruct(eBuilding)))
+	{
+		bridgedProfileAdd(&aSamples[2], 0);
+	}
+#endif
+
+	if (cKept < 0)
+	{
+		cKept = (canConstruct(eBuilding) ? 1 : 0);
+	}
+
+	return (cKept != 0);
+}
+
 BuildingTypes CvCityAI::AI_bestBuildingThreshold(int iFocusFlags, int iMaxTurns, int iMinThreshold, bool bAsync, AdvisorTypes eIgnoreAdvisor)
 {
 	PROFILE_FUNC();
@@ -2755,7 +2800,7 @@ BuildingTypes CvCityAI::AI_bestBuildingThreshold(int iFocusFlags, int iMaxTurns,
 
 				if (kBuilding.isCapital())
 				{
-					if (canConstruct(eLoopBuilding))
+					if (AI_canConstructKept(eLoopBuilding))
 					{
 						int iTurnsLeft = getProductionTurnsLeft(eLoopBuilding, 0);
 
@@ -2790,7 +2835,7 @@ BuildingTypes CvCityAI::AI_bestBuildingThreshold(int iFocusFlags, int iMaxTurns,
 				{
 					if ((eIgnoreAdvisor == NO_ADVISOR) || (GC.getBuildingInfo(eLoopBuilding).getAdvisorType() != eIgnoreAdvisor))
 					{
-						if (canConstruct(eLoopBuilding))
+						if (AI_canConstructKept(eLoopBuilding))
 						{
 							iValue = AI_buildingValueThreshold(eLoopBuilding, iFocusFlags, iMinThreshold);
 

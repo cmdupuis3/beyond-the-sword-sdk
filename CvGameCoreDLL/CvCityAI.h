@@ -232,6 +232,10 @@ protected:
 	bool m_bBuildingValueContextValid;
 	BuildingValueContext m_kBuildingValueContext;
 
+	// canConstruct() for AI_bestBuildingThreshold(), kept by building while AI_chooseProduction() runs; not saved
+	std::vector<signed char> m_acCanConstructKept;	// -1: not asked yet, 0: no, 1: yes
+	bool AI_canConstructKept(BuildingTypes eBuilding);
+
 	void AI_calculateBuildingValueContext(BuildingValueContext& kContext);
 	const BuildingValueContext& AI_buildingValueContext(BuildingValueContext& kLocal);
 	int AI_calculateAssignCached(AssignCacheTypes eType);
