@@ -466,6 +466,7 @@ protected:
 	mutable int m_iPlotLayoutUpdates;	// make before the next call of CvGame::update(): see takeLayoutUpdate()
 	bool m_bSymbolsDirty;			// some plot has a symbol update waiting
 	bool m_bSymbolsStale;			// some plot's symbols were not made because nobody could see them
+	int m_iSymbolsNext;				// the plot updateDeferredSymbols() starts from: see there
 
 	void rebuildTeamIndex() const;
 	void rebuildBonusPlots() const;

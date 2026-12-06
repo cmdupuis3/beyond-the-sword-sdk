@@ -38,6 +38,7 @@
 | [Tradeable asked before trade denial](trade-denial-order.md) | 1 | not measured | const | medium |
 | [Unit AI searches limited to the unit's area](area-limited-unit-searches.md) | 1 | grows | late | medium |
 | [XML lists and technology masks](xml-lists-and-tech-masks.md) | 1 | not measured | late | medium |
+| [Yield and route symbols off the screen made a few at a time](symbols-off-screen.md) | 1 | grows | late | medium |
 | [Yield-value inputs kept for a pass over the city](yield-value-inputs.md) | 1 | not measured | late | medium |
 | [Cities keep their chosen builds](city-keeps-builds.md) | 2 | flat | late | medium |
 | [Moving groups keep their path](moving-groups-keep-path.md) | 2 | grows | late | medium |

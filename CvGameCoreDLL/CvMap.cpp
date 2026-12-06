@@ -145,6 +145,7 @@ void CvMap::reset(CvMapInitData* pInitInfo)
 	m_bSymbolsDeferred = false;
 	m_bSymbolsDirty = false;
 	m_bSymbolsStale = false;
+	m_iSymbolsNext = 0;
 	m_iCityLayoutUpdates = 0;
 	m_iPlotLayoutUpdates = 0;
 	m_bTeamIndexDirty = true;
@@ -612,6 +613,18 @@ bool CvMap::isStockSymbolUpdates() const
 // plot, once it can: see CvPlot::updateSymbols() and CvPlot::updateFeatureSymbol().
 // Revealing a plot does that itself; looking again here, each time the exe is about to
 // get the screen, covers every other way a plot can come to be seen.
+//
+// The yield and route symbols of a plot away from the camera (isNearCamera()) are not all
+// made at once: making them is the exe's work, 0.1 to 0.4 ms a plot on a huge map, and after
+// a round of AI turns late in a game some hundred plots wait, nearly all of them off the
+// screen. Those take their turn, SYMBOL_PLOTS_PER_UPDATE (8 if not set) for each call, from
+// the plot after the last one made; this is called every time CvGame::update() returns, so
+// a plot that is waiting is made in the call after the camera comes near it. Feature
+// graphics are not held back.
+//
+// SYMBOLS_OFF_SCREEN_AT_ONCE: a global define that makes them all at once, as before;
+// STOCK_SYMBOL_UPDATES does too.
+//
 void CvMap::updateDeferredSymbols()
 {
 	PROFILE_FUNC();
@@ -622,15 +635,83 @@ void CvMap::updateDeferredSymbols()
 	}
 	m_bSymbolsDirty = false;
 
-	bool bStale = false;
-	for (int iI = 0; iI < numPlotsINLINE(); iI++)
+	static int iAtOnce = -1;
+	static int iPerUpdate = 8;
+	if (iAtOnce == -1)
 	{
-		if (plotByIndexINLINE(iI)->updateDeferredSymbols())
+		iAtOnce = (((GC.getDefineINT("SYMBOLS_OFF_SCREEN_AT_ONCE") != 0) || isStockSymbolUpdates()) ? 1 : 0);
+		if (GC.getDefineINT("SYMBOL_PLOTS_PER_UPDATE") > 0)
+		{
+			iPerUpdate = GC.getDefineINT("SYMBOL_PLOTS_PER_UPDATE");
+		}
+	}
+
+#ifdef BRIDGED_PROFILE
+	static BridgedProfileSample aSamples[3] = { { "symbols made after the turns: plot near the camera" }, { "symbols made after the turns: plot off the screen, in its turn" },
+		{ "symbols made after the turns: plots off the screen left waiting; calls = plots" } };
+	int iWaiting = 0;
+#endif
+
+	const int iNumPlots = numPlotsINLINE();
+	int iLeft = iPerUpdate;
+	int iFirstWaiting = -1;
+	bool bStale = false;
+
+	if ((m_iSymbolsNext < 0) || (m_iSymbolsNext >= iNumPlots))
+	{
+		m_iSymbolsNext = 0;
+	}
+
+	for (int iCount = 0; iCount < iNumPlots; iCount++)
+	{
+		const int iI = ((m_iSymbolsNext + iCount) % iNumPlots);
+		CvPlot* pLoopPlot = plotByIndexINLINE(iI);
+
+		if ((iAtOnce == 0) && pLoopPlot->isDeferredSymbolsWaiting())
+		{
+			if (!isNearCamera(pLoopPlot))
+			{
+				if (iLeft <= 0)
+				{
+					if (iFirstWaiting == -1)
+					{
+						iFirstWaiting = iI;
+					}
+#ifdef BRIDGED_PROFILE
+					iWaiting++;
+#endif
+					continue;
+				}
+				iLeft--;
+#ifdef BRIDGED_PROFILE
+				bridgedProfileAdd(&aSamples[1], 0);
+#endif
+			}
+#ifdef BRIDGED_PROFILE
+			else
+			{
+				bridgedProfileAdd(&aSamples[0], 0);
+			}
+#endif
+		}
+
+		if (pLoopPlot->updateDeferredSymbols())
 		{
 			bStale = true;
 		}
 	}
+
 	m_bSymbolsStale = bStale;
+
+	if (iFirstWaiting != -1)
+	{
+		// the next call goes on from the first plot left waiting
+		m_bSymbolsDirty = true;
+		m_iSymbolsNext = iFirstWaiting;
+#ifdef BRIDGED_PROFILE
+		bridgedProfileAdd(&aSamples[2], 0, iWaiting);
+#endif
+	}
 }
 
 
