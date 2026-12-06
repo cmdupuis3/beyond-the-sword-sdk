@@ -64,8 +64,44 @@ void CvDeal::reset(int iID, PlayerTypes eFirstPlayer, PlayerTypes eSecondPlayer)
 }
 
 
+#ifdef BRIDGED_PROFILE
+// What making and ending deals costs, by the kind of thing traded: the rows "deal made: ..."
+// and "deal ended: ...".
+namespace
+{
+	struct DealProfileTimer
+	{
+		DealProfileTimer(bool bMade, int eItem) : m_bMade(bMade), m_eItem(eItem), m_uiStart(bridgedProfileTicks()) {}
+		~DealProfileTimer()
+		{
+			static const char* aszItem[] = { "gold", "gold per turn", "maps", "vassal", "surrender", "open borders", "defensive pact", "permanent alliance", "peace treaty",
+				"technology", "resource", "city", "peace", "war", "embargo", "civic", "religion", "other" };
+			static BridgedProfileSample aaSamples[2][18];
+			static char aaszName[2][18][48];
+			const int iItem = (((m_eItem >= 0) && (m_eItem < 17)) ? m_eItem : 17);
+			BridgedProfileSample& kSample = aaSamples[m_bMade ? 0 : 1][iItem];
+			if (kSample.szName == NULL)
+			{
+				sprintf(aaszName[m_bMade ? 0 : 1][iItem], "deal %s: %s", m_bMade ? "made" : "ended", aszItem[iItem]);
+				kSample.szName = aaszName[m_bMade ? 0 : 1][iItem];
+			}
+			bridgedProfileAdd(&kSample, bridgedProfileTicks() - m_uiStart);
+		}
+		bool m_bMade;
+		int m_eItem;
+		unsigned long long m_uiStart;
+	};
+}
+#define DEAL_PROFILE(bMade, eItem) DealProfileTimer kDealProfileTimer(bMade, eItem)
+#else
+#define DEAL_PROFILE(bMade, eItem)
+#endif
+
 void CvDeal::kill(bool bKillTeam)
 {
+#ifdef BRIDGED_PROFILE
+	const unsigned long long uiMessagesStart = bridgedProfileTicks();
+#endif
 	if ((getLengthFirstTrades() > 0) || (getLengthSecondTrades() > 0))
 	{
 		CvWString szString;
@@ -88,6 +124,11 @@ void CvDeal::kill(bool bKillTeam)
 			gDLL->getInterfaceIFace()->addMessage((PlayerTypes)getSecondPlayer(), true, GC.getEVENT_MESSAGE_TIME(), szString, "AS2D_DEAL_CANCELLED");
 		}
 	}
+
+#ifdef BRIDGED_PROFILE
+	static BridgedProfileSample kMessagesSample = { "deal ended: messages to the two players" };
+	bridgedProfileAdd(&kMessagesSample, bridgedProfileTicks() - uiMessagesStart);
+#endif
 
 	CLLNode<TradeData>* pNode;
 
@@ -689,6 +730,8 @@ bool CvDeal::startTrade(TradeData trade, PlayerTypes eFromPlayer, PlayerTypes eT
 	bool bSave;
 	int iI;
 
+	DEAL_PROFILE(true, trade.m_eItemType);
+
 	bSave = false;
 
 	switch (trade.m_eItemType)
@@ -891,6 +934,8 @@ bool CvDeal::startTrade(TradeData trade, PlayerTypes eFromPlayer, PlayerTypes eT
 void CvDeal::endTrade(TradeData trade, PlayerTypes eFromPlayer, PlayerTypes eToPlayer, bool bTeam)
 {
 	int iI, iJ;
+
+	DEAL_PROFILE(false, trade.m_eItemType);
 
 	switch (trade.m_eItemType)
 	{
