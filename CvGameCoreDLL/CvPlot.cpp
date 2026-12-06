@@ -8211,6 +8211,15 @@ void CvPlot::setRevealedImprovementType(TeamTypes eTeam, ImprovementTypes eNewVa
 			}
 		}
 
+		// see CvMap::isAnyRevealedGoody()
+		const ImprovementTypes eOldValue = (ImprovementTypes)m_aeRevealedImprovementType[eTeam];
+		const bool bOldGoody = ((eOldValue != NO_IMPROVEMENT) && GC.getImprovementInfo(eOldValue).isGoody());
+		const bool bNewGoody = ((eNewValue != NO_IMPROVEMENT) && GC.getImprovementInfo(eNewValue).isGoody());
+		if (bOldGoody != bNewGoody)
+		{
+			GC.getMapINLINE().changeRevealedGoodyPlots(eTeam, bNewGoody ? 1 : -1);
+		}
+
 		m_aeRevealedImprovementType[eTeam] = eNewValue;
 
 		if (eTeam == GC.getGameINLINE().getActiveTeam())
