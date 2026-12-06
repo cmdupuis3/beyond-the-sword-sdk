@@ -7,7 +7,7 @@
 | Scales with map size | not measured |
 | Scales with game era | late |
 | Value | low |
-| Commits | (this commit) |
+| Commits | `c70920f` |
 
 ## What it does
 [Groups found in the cycle list without a search](group-cycle-places.md) left one search
