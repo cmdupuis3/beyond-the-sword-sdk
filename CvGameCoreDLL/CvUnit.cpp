@@ -58,15 +58,20 @@ CvUnit::CvUnit()
 
 CvUnit::~CvUnit()
 {
+	PROBE_LAP_START(kLap)	// the rows "unit deleted: ..."
 	if (!gDLL->GetDone() && GC.IsGraphicsInitialized())						// don't need to remove entity when the app is shutting down, or crash can occur
 	{
 		gDLL->getEntityIFace()->RemoveUnitFromBattle(this);
+		PROBE_LAP(kLap, "unit deleted: taken out of its battle (exe)")
 		CvDLLEntity::removeEntity();		// remove entity from engine
+		PROBE_LAP(kLap, "unit deleted: entity removed from the engine (exe)")
 	}
 
 	CvDLLEntity::destroyEntity();			// delete CvUnitEntity and detach from us
+	PROBE_LAP(kLap, "unit deleted: entity destroyed (exe)")
 
 	uninit();
+	PROBE_LAP(kLap, "unit deleted: the unit's own data")
 
 	SAFE_DELETE_ARRAY(m_aiExtraDomainModifier);
 }
@@ -481,6 +486,8 @@ void CvUnit::kill(bool bDelay, PlayerTypes ePlayer)
 	PlayerTypes eCapturingPlayer;
 	UnitTypes eCaptureUnitType;
 
+	PROBE_LAP_START(kLap)	// the rows "unit killed: ..."
+
 	pPlot = plot();
 	FAssertMsg(pPlot != NULL, "Plot is not assigned a valid value");
 
@@ -517,6 +524,7 @@ void CvUnit::kill(bool bDelay, PlayerTypes ePlayer)
 		}
 	}
 
+	PROBE_LAP(kLap, "unit killed: its cargo killed first")
 	if (ePlayer != NO_PLAYER)
 	{
 		CvEventReporter::getInstance().unitKilled(this, ePlayer);
@@ -534,9 +542,11 @@ void CvUnit::kill(bool bDelay, PlayerTypes ePlayer)
 		}
 	}
 
+	PROBE_LAP(kLap, "unit killed: unitKilled event and messages")
 	if (bDelay)
 	{
 		startDelayedDeath();
+		PROBE_LAP(kLap, "unit killed: death put off to the end of the move")
 		return;
 	}
 
@@ -550,8 +560,10 @@ void CvUnit::kill(bool bDelay, PlayerTypes ePlayer)
 		}
 	}
 
+	PROBE_LAP(kLap, "unit killed: nuke explosion")
 	finishMoves();
 
+	PROBE_LAP(kLap, "unit killed: finishMoves")
 	if (IsSelected())
 	{
 		if (gDLL->getInterfaceIFace()->getLengthSelectionList() == 1)
@@ -574,8 +586,10 @@ void CvUnit::kill(bool bDelay, PlayerTypes ePlayer)
 
 	gDLL->getInterfaceIFace()->removeFromSelectionList(this);
 
+	PROBE_LAP(kLap, "unit killed: selection (exe)")
 	// XXX this is NOT a hack, without it, the game crashes.
 	gDLL->getEntityIFace()->RemoveUnitFromBattle(this);
+	PROBE_LAP(kLap, "unit killed: taken out of its battle (exe)")
 
 	FAssertMsg(!isCombat(), "isCombat did not return false as expected");
 
@@ -586,8 +600,10 @@ void CvUnit::kill(bool bDelay, PlayerTypes ePlayer)
 		setTransportUnit(NULL);
 	}
 
+	PROBE_LAP(kLap, "unit killed: leaves its transport")
 	setReconPlot(NULL);
 	setBlockading(false);
+	PROBE_LAP(kLap, "unit killed: recon plot and blockade")
 
 	FAssertMsg(getAttackPlot() == NULL, "The current unit instance's attack plot is expected to be NULL");
 	FAssertMsg(getCombatUnit() == NULL, "The current unit instance's combat unit is expected to be NULL");
@@ -617,13 +633,18 @@ void CvUnit::kill(bool bDelay, PlayerTypes ePlayer)
 	eCapturingPlayer = getCapturingPlayer();
 	eCaptureUnitType = ((eCapturingPlayer != NO_PLAYER) ? getCaptureUnitType(GET_PLAYER(eCapturingPlayer).getCivilizationType()) : NO_UNIT);
 
+	PROBE_LAP(kLap, "unit killed: counts")
 	setXY(INVALID_PLOT_COORD, INVALID_PLOT_COORD, true);
+	PROBE_LAP(kLap, "unit killed: taken off the map (setXY)")
 
 	joinGroup(NULL, false, false);
+	PROBE_LAP(kLap, "unit killed: leaves its group")
 
 	CvEventReporter::getInstance().unitLost(this);
+	PROBE_LAP(kLap, "unit killed: unitLost event")
 
 	GET_PLAYER(getOwnerINLINE()).deleteUnit(getID());
+	PROBE_LAP(kLap, "unit killed: unit deleted")
 
 	if ((eCapturingPlayer != NO_PLAYER) && (eCaptureUnitType != NO_UNIT) && !(GET_PLAYER(eCapturingPlayer).isBarbarian()))
 	{
