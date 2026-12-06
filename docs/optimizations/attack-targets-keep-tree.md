@@ -7,7 +7,7 @@
 | Scales with map size | grows |
 | Scales with game era | late |
 | Value | medium |
-| Commits | (this commit) |
+| Commits | `ad188fa` |
 
 ## What it does
 The stock path cost charges a step extra if it attacks the path's destination, so what it
