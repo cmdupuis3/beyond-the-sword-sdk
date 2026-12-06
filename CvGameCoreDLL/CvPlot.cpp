@@ -5582,7 +5582,9 @@ void CvPlot::setImprovementType(ImprovementTypes eNewValue)
 		{
 			GC.getMapINLINE().seaReachChanged();	// see CvMap::updateSeas()
 		}
-		CvPlotGroup::connectionsChanged(this);	// see CvPlotGroup::isKnownConnected()
+		// see CvPlotGroup::isKnownConnected(); a plot's place in a network turns only on whether its improvement acts as a city
+		CvPlotGroup::connectionsChanged(this, NO_TEAM, ((eOldImprovement != NO_IMPROVEMENT) && GC.getImprovementInfo(eOldImprovement).isActsAsCity()) ||
+			((eNewValue != NO_IMPROVEMENT) && GC.getImprovementInfo(eNewValue).isActsAsCity()));
 		if (getImprovementType() != NO_IMPROVEMENT)
 		{
 			if (area())
@@ -5705,7 +5707,8 @@ void CvPlot::setRouteType(RouteTypes eNewValue, bool bUpdatePlotGroups)
 
 	if (getRouteType() != eNewValue)
 	{
-		CvPlotGroup::connectionsChanged(this);	// see CvPlotGroup::isKnownConnected()
+		// see CvPlotGroup::isKnownConnected(); a plot's place in a network turns only on whether it has a route
+		CvPlotGroup::connectionsChanged(this, NO_TEAM, (getRouteType() == NO_ROUTE) != (eNewValue == NO_ROUTE));
 		bOldRoute = isRoute(); // XXX is this right???
 
 		updatePlotGroupBonus(false);
@@ -7159,6 +7162,45 @@ void CvPlot::setPlotGroup(PlayerTypes ePlayer, CvPlotGroup* pNewValue)
 
 	if (pOldPlotGroup != pNewValue)
 	{
+		// see CvPlayer::updatePlotGroups(): a plot that loses its group may join one again. A
+		// plot gets a group only in its own visit (updatePlotGroup()), which merges it with
+		// the groups of the plots it is connected to; a plot next to it in another group that
+		// is connected to it the other way only may join it at its own next visit.
+		if ((pOldPlotGroup == NULL) || (pNewValue == NULL))
+		{
+			int aiJoinPlots[NUM_DIRECTION_TYPES];
+			int iNumJoinPlots = 0;
+
+			if (pNewValue == NULL)
+			{
+				aiJoinPlots[iNumJoinPlots++] = GC.getMapINLINE().plotNumINLINE(getX_INLINE(), getY_INLINE());
+			}
+			else
+			{
+				const TeamTypes eJoinTeam = GET_PLAYER(ePlayer).getTeam();
+
+				for (int iDirection = 0; iDirection < NUM_DIRECTION_TYPES; iDirection++)
+				{
+					const CvPlot* pAdjacentPlot = plotDirection(getX_INLINE(), getY_INLINE(), ((DirectionTypes)iDirection));
+
+					if (pAdjacentPlot != NULL)
+					{
+						const CvPlotGroup* pAdjacentPlotGroup = pAdjacentPlot->getPlotGroup(ePlayer);
+
+						if ((pAdjacentPlotGroup != NULL) && (pAdjacentPlotGroup != pNewValue) && pAdjacentPlot->isTradeNetwork(eJoinTeam)
+							&& pAdjacentPlot->isTradeNetworkConnected(this, eJoinTeam) && !isTradeNetworkConnected(pAdjacentPlot, eJoinTeam))
+						{
+							aiJoinPlots[iNumJoinPlots++] = GC.getMapINLINE().plotNumINLINE(pAdjacentPlot->getX_INLINE(), pAdjacentPlot->getY_INLINE());
+						}
+					}
+				}
+			}
+			if (iNumJoinPlots > 0)
+			{
+				GET_PLAYER(ePlayer).notePlotGroupJoin(aiJoinPlots, iNumJoinPlots);
+			}
+		}
+
 		if (NULL ==  m_aiPlotGroup)
 		{
 			m_aiPlotGroup = new int[MAX_PLAYERS];
@@ -7337,6 +7379,9 @@ void CvPlot::updatePlotGroup(PlayerTypes ePlayer, bool bRecalculate)
 			GET_PLAYER(ePlayer).initPlotGroup(this);
 		}
 	}
+
+	// see CvPlayer::updatePlotGroups(): another visit now would do nothing
+	GET_PLAYER(ePlayer).clearPlotGroupJoin(GC.getMapINLINE().plotNumINLINE(getX_INLINE(), getY_INLINE()));
 }
 
 
@@ -7519,7 +7564,8 @@ void CvPlot::changeBlockadedCount(TeamTypes eTeam, int iChange)
 
 	if (iChange != 0)
 	{
-		CvPlotGroup::connectionsChanged(this);	// see CvPlotGroup::isKnownConnected()
+		// see CvPlotGroup::isKnownConnected(); a plot's place in the team's network turns only on whether the count is 0
+		CvPlotGroup::connectionsChanged(this, eTeam, (getBlockadedCount(eTeam) > 0) != ((getBlockadedCount(eTeam) + iChange) > 0));
 		if (NULL == m_aiBlockadedCount)
 		{
 			m_aiBlockadedCount = new short[MAX_TEAMS];
@@ -7862,7 +7908,7 @@ void CvPlot::setRevealed(TeamTypes eTeam, bool bNewValue, bool bTerrainOnly, Tea
 
 	if (isRevealed(eTeam, false) != bNewValue)
 	{
-		CvPlotGroup::connectionsChanged(this);	// see CvPlotGroup::isKnownConnected()
+		CvPlotGroup::connectionsChanged(this, eTeam);	// see CvPlotGroup::isKnownConnected()
 		if (NULL == m_abRevealed)
 		{
 			m_abRevealed = new bool[MAX_TEAMS];

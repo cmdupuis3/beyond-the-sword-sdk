@@ -98,6 +98,14 @@ public:
 	void verifyCivics();
 
 	void updatePlotGroups();
+	void notePlotGroupJoin(const int* aiPlots, int iNumPlots);	// a visit of updatePlotGroups() to these plots may do something
+	void clearPlotGroupJoin(int iPlot)							// the plot has just been visited
+	{
+		if (iPlot < (int)m_abPlotGroupJoin.size())
+		{
+			m_abPlotGroupJoin[iPlot] = 0;
+		}
+	}
 
 	void updateYield();
 	void updateMaintenance();
@@ -1235,6 +1243,11 @@ protected:
 	CLinkList<CvWString> m_cityNames;
 
 	FFreeListTrashArray<CvPlotGroup> m_plotGroups;
+
+	// see updatePlotGroups(); not saved
+	std::vector<unsigned char> m_abPlotGroupJoin;	// by plot: a visit may do something
+	int m_iPlotGroupJoinEpoch;						// CvPlotGroup::connectionEpoch() at the last visit of every plot; -1 before
+	int m_iPlotGroupJoinTeamEpoch;					// and teamConnectionEpoch() of the player's team
 
 	FFreeListTrashArray<CvCityAI> m_cities;
 
