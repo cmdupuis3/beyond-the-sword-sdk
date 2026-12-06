@@ -7,7 +7,7 @@
 | Scales with map size | grows |
 | Scales with game era | late |
 | Value | low |
-| Commits | (this commit) |
+| Commits | `0753f4f` |
 
 ## What it does
 When a farm is built or lost, a city founded or a team learns to carry irrigation,
