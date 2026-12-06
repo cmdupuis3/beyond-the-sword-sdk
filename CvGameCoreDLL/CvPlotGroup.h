@@ -35,6 +35,11 @@ public:
 	static void connectionsChangedEverywhere();					// a player changes team
 	static void connectionsChangedForTeam(TeamTypes eTeam);		// war, peace, terrain or river trade, a vassal, open borders
 	void forgetConnected();
+	// For CvMap::combinePlotGroups(): a group joined to another stays known if both are known
+	// to be connected both ways (isMergeKnown()) and the step that joins them holds both ways.
+	bool isMergeKnown();
+	void setMergeKnown();
+	static void plotUnrevealed(const CvPlot* pPlot, TeamTypes eTeam);	// a team no longer has the plot revealed
 
 	// For CvPlayer::updatePlotGroups(), which visits only the plots a visit may do something on:
 	// the plots within iRange of pPlot are noted for every player, or for those of eTeam, and
@@ -77,13 +82,14 @@ protected:
 
 	CLinkList<XYCoords> m_plots;
 
-	bool isKnownConnected(const CvPlot* pHead);
+	bool isKnownConnected(const CvPlot* pHead, bool bForMerge = false);
 	void noteChangedPlot(int iPlotIndex);
 	static void noteChangedInGroups(const CvPlot* pPlot);
 	int m_iKnownEpoch;						// s_iConnectionEpoch when last found connected; -1 if not known
 	int m_iKnownTeamEpoch;					// and s_aiTeamConnectionEpoch of the owner's team
 	int m_iKnownHead;						// the plot the group was flooded from then
 	std::vector<int> m_aiChangedPlots;		// plots whose trade connections may have changed since
+	bool m_bKnownTwoWay;					// while known: every plot of the group is revealed to the owner's team
 	static int s_iConnectionEpoch;
 	static int s_aiTeamConnectionEpoch[MAX_TEAMS];
 	bool isKnown() const;

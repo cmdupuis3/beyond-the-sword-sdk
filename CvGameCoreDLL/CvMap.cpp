@@ -844,7 +844,9 @@ void CvMap::verifyUnitValidPlot()
 }
 
 
-void CvMap::combinePlotGroups(PlayerTypes ePlayer, CvPlotGroup* pPlotGroup1, CvPlotGroup* pPlotGroup2)
+// pPlot1 of pPlotGroup1 and pPlot2 of pPlotGroup2 are the two plots the groups are joined by,
+// if the caller has them.
+void CvMap::combinePlotGroups(PlayerTypes ePlayer, CvPlotGroup* pPlotGroup1, CvPlotGroup* pPlotGroup2, const CvPlot* pPlot1, const CvPlot* pPlot2)
 {
 	CLLNode<XYCoords>* pPlotNode;
 	CvPlotGroup* pNewPlotGroup;
@@ -858,6 +860,17 @@ void CvMap::combinePlotGroups(PlayerTypes ePlayer, CvPlotGroup* pPlotGroup1, CvP
 	{
 		return;
 	}
+
+	// The joined group is known to be connected if both were, each plot reaching every other,
+	// and the step between the two plots leads both ways: see CvPlotGroup::isKnownConnected().
+	const TeamTypes eTeam = GET_PLAYER(ePlayer).getTeam();
+	const bool bMergeKnown = ((pPlot1 != NULL) && (pPlot2 != NULL) && pPlot1->isTradeNetwork(eTeam) && pPlot2->isTradeNetwork(eTeam) &&
+		pPlot1->isTradeNetworkConnected(pPlot2, eTeam) && pPlot2->isTradeNetworkConnected(pPlot1, eTeam) &&
+		pPlotGroup1->isMergeKnown() && pPlotGroup2->isMergeKnown());
+#ifdef BRIDGED_PROFILE
+	static BridgedProfileSample aMergeSamples[2] = { { "plot group joined: stays known; calls = plots" }, { "plot group joined: no longer known; calls = plots" } };
+	bridgedProfileAdd(&aMergeSamples[bMergeKnown ? 0 : 1], 0, pPlotGroup1->getLengthPlots() + pPlotGroup2->getLengthPlots());
+#endif
 
 	if (pPlotGroup1->getLengthPlots() > pPlotGroup2->getLengthPlots())
 	{
@@ -878,8 +891,15 @@ void CvMap::combinePlotGroups(PlayerTypes ePlayer, CvPlotGroup* pPlotGroup1, CvP
 		pPlotNode = pOldPlotGroup->deletePlotsNode(pPlotNode);
 	}
 
-	// joined by a step that may lead only one way: see CvPlotGroup::isKnownConnected()
-	pNewPlotGroup->forgetConnected();
+	if (bMergeKnown)
+	{
+		pNewPlotGroup->setMergeKnown();
+	}
+	else
+	{
+		// joined by a step that may lead only one way: see CvPlotGroup::isKnownConnected()
+		pNewPlotGroup->forgetConnected();
+	}
 }
 
 CvPlot* CvMap::syncRandPlot(int iFlags, int iArea, int iMinUnitDistance, int iTimeout)

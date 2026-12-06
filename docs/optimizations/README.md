@@ -59,6 +59,7 @@
 | [Enemy-team word and team index loops](team-index.md) | 1 | not measured | late | low |
 | [Groups heading for a plot counted per plot](mission-target-counts.md) | 1 | not measured | late | low |
 | [Irrigation spread by an in-DLL flood](irrigation-flood.md) | 1 | grows | late | low |
+| [Joined plot groups stay known to be connected](plot-groups-joined-stay-known.md) | 1 | not measured | late | low |
 | [Nearest group found from the plots around](group-cycle-nearest.md) | 1 | not measured | late | low |
 | [Land-target answers kept until their plots or cities change](land-target-answers.md) | 1 | grows | late | low |
 | [Loops over players skip the slots never in use](slots-in-use.md) | 1 | not measured | not measured | low |

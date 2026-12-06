@@ -7478,7 +7478,7 @@ void CvPlot::updatePlotGroup(PlayerTypes ePlayer, bool bRecalculate)
 						else
 						{
 							FAssertMsg(getPlotGroup(ePlayer) == pPlotGroup, "ePlayer's plot group is expected to equal pPlotGroup");
-							GC.getMapINLINE().combinePlotGroups(ePlayer, pPlotGroup, pAdjacentPlotGroup);
+							GC.getMapINLINE().combinePlotGroups(ePlayer, pPlotGroup, pAdjacentPlotGroup, this, pAdjacentPlot);
 							pPlotGroup = getPlotGroup(ePlayer);
 							FAssertMsg(pPlotGroup != NULL, "PlotGroup is not assigned a valid value");
 						}
@@ -8022,6 +8022,10 @@ void CvPlot::setRevealed(TeamTypes eTeam, bool bNewValue, bool bTerrainOnly, Tea
 	if (isRevealed(eTeam, false) != bNewValue)
 	{
 		CvPlotGroup::connectionsChanged(this, eTeam);	// see CvPlotGroup::isKnownConnected()
+		if (!bNewValue)
+		{
+			CvPlotGroup::plotUnrevealed(this, eTeam);
+		}
 		if (NULL == m_abRevealed)
 		{
 			m_abRevealed = new bool[MAX_TEAMS];
