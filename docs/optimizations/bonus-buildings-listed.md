@@ -7,7 +7,7 @@
 | Scales with map size | grows |
 | Scales with game era | late |
 | Value | medium |
-| Commits | (this commit) |
+| Commits | `05ed310` |
 
 ## What it does
 When a city gains or loses a resource, `CvCity::processBonus()` went through every
