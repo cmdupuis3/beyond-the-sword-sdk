@@ -172,6 +172,7 @@ void CvPlayerAI::AI_uninit()
 void CvPlayerAI::AI_reset(bool bConstructor)
 {
 	m_bMissionTargetsDirty = true;	// the groups are about to go, or to be loaded: see AI_plotTargetMissionAIs()
+	m_bMissionUnitsDirty = true;	// and AI_unitTargetMissionAIs()
 
 	// what this player thinks of the others and they of it is cleared below: see AI_getAttitudeVal()
 	invalidateAttitudeCache();
@@ -11162,6 +11163,85 @@ int CvPlayerAI::AI_unitTargetMissionAIs(CvUnit* pUnit, MissionAITypes eMissionAI
 	return AI_unitTargetMissionAIs(pUnit, &eMissionAI, 1, pSkipSelectionGroup);
 }
 
+//
+// The groups whose mission unit each unit is, by the unit's owner and ID, kept like the count
+// of mission plots above: by CvSelectionGroupAI::AI_setMissionAI(), which
+// CvSelectionGroup::kill() goes through; anything else that sets a group's mission unit or
+// removes groups sets m_bMissionUnitsDirty, and the lists are then made afresh from the
+// groups. A list may hold a group that no longer has the unit (one reset without being
+// killed), which is why each group is asked again; it never lacks one that has.
+// AI_unitTargetMissionAIs() looked through every group of the player to answer "how many
+// units have this unit as their mission's", for each unit a group might join. It looks
+// through the unit's list, which is nearly always empty or a group or two. The groups come
+// in another order; their units are only added up.
+//
+// TARGET_VERIFY (profile builds): the groups are looked through all the same, and the
+// answers that differ are counted.
+//
+void CvPlayerAI::AI_changeMissionUnitGroups(const IDInfo& kUnit, int iGroupID, bool bAdd)
+{
+	if (m_bMissionUnitsDirty)
+	{
+		return;
+	}
+
+	const std::pair<int, int> kKey((int)kUnit.eOwner, kUnit.iID);
+
+	if (bAdd)
+	{
+		std::vector<int>& aiGroups = m_aaiMissionUnitGroups[kKey];
+
+		if (std::find(aiGroups.begin(), aiGroups.end(), iGroupID) == aiGroups.end())
+		{
+			aiGroups.push_back(iGroupID);
+		}
+		return;
+	}
+
+	std::map<std::pair<int, int>, std::vector<int> >::iterator it = m_aaiMissionUnitGroups.find(kKey);
+
+	if (it != m_aaiMissionUnitGroups.end())
+	{
+		std::vector<int>::iterator itGroup = std::find(it->second.begin(), it->second.end(), iGroupID);
+
+		if (itGroup != it->second.end())
+		{
+			it->second.erase(itGroup);
+		}
+		if (it->second.empty())
+		{
+			m_aaiMissionUnitGroups.erase(it);
+		}
+	}
+}
+
+// The IDs of the groups that may have pUnit as their mission unit; NULL if none has, or if
+// the lists have to be made again during a burst (then every group is to be looked at).
+const std::vector<int>* CvPlayerAI::AI_missionUnitGroups(const CvUnit* pUnit) const
+{
+	if (m_bMissionUnitsDirty)
+	{
+		m_aaiMissionUnitGroups.clear();
+
+		int iLoop;
+		for (CvSelectionGroup* pLoopSelectionGroup = firstSelectionGroup(&iLoop); pLoopSelectionGroup; pLoopSelectionGroup = nextSelectionGroup(&iLoop))
+		{
+			const IDInfo& kUnit = static_cast<CvSelectionGroupAI*>(pLoopSelectionGroup)->AI_getMissionAIUnitInfo();
+
+			if (kUnit.iID != FFreeList::INVALID_INDEX)
+			{
+				m_aaiMissionUnitGroups[std::make_pair((int)kUnit.eOwner, kUnit.iID)].push_back(pLoopSelectionGroup->getID());
+			}
+		}
+
+		m_bMissionUnitsDirty = false;
+	}
+
+	std::map<std::pair<int, int>, std::vector<int> >::const_iterator it = m_aaiMissionUnitGroups.find(std::make_pair((int)pUnit->getOwnerINLINE(), pUnit->getID()));
+
+	return ((it != m_aaiMissionUnitGroups.end()) ? &(it->second) : NULL);
+}
+
 int CvPlayerAI::AI_unitTargetMissionAIs(CvUnit* pUnit, MissionAITypes* aeMissionAI, int iMissionAICount, CvSelectionGroup* pSkipSelectionGroup) const
 {
 	PROFILE_FUNC();
@@ -11172,23 +11252,94 @@ int CvPlayerAI::AI_unitTargetMissionAIs(CvUnit* pUnit, MissionAITypes* aeMission
 
 	iCount = 0;
 
+	// The lists are made again on the main thread only (BridgedThreads.h): in a burst that
+	// finds them stale, and for a unit that is NULL, which counts the groups with no mission
+	// unit, every group is looked at below as before.
+	if ((pUnit != NULL) && !(m_bMissionUnitsDirty && BridgedThreads::isInBurst()))
+	{
+		const std::vector<int>* paiGroups = AI_missionUnitGroups(pUnit);
+
+		if (paiGroups != NULL)
+		{
+			for (size_t iGroup = 0; iGroup < paiGroups->size(); iGroup++)
+			{
+				pLoopSelectionGroup = getSelectionGroup((*paiGroups)[iGroup]);
+
+				if ((pLoopSelectionGroup != NULL) && (pLoopSelectionGroup != pSkipSelectionGroup) && (pLoopSelectionGroup->AI_getMissionAIUnit() == pUnit))
+				{
+					const MissionAITypes eGroupMissionAI = pLoopSelectionGroup->AI_getMissionAIType();
+
+					for (int iMissionAIIndex = 0; iMissionAIIndex < iMissionAICount; iMissionAIIndex++)
+					{
+						if ((eGroupMissionAI == aeMissionAI[iMissionAIIndex]) || (NO_MISSIONAI == aeMissionAI[iMissionAIIndex]))
+						{
+							iCount += pLoopSelectionGroup->getNumUnits();
+						}
+					}
+				}
+			}
+		}
+
+#ifdef BRIDGED_PROFILE
+		static BridgedProfileSample aSamples[4] = { { "unit targets: no group listed for the unit" }, { "unit targets: the unit's list looked through; calls = groups" },
+			{ "unit targets verify: same count" }, { "unit targets verify: COUNT DIFFERS" } };
+		static int iVerify = -1;
+		if (iVerify == -1)
+		{
+			iVerify = (GC.getDefineINT("TARGET_VERIFY") != 0) ? 1 : 0;
+		}
+		if (paiGroups == NULL)
+		{
+			bridgedProfileAdd(&aSamples[0], 0);
+		}
+		else
+		{
+			bridgedProfileAdd(&aSamples[1], 0, (unsigned int)paiGroups->size());
+		}
+		if (iVerify == 0)
+		{
+			return iCount;
+		}
+		const int iListCount = iCount;
+		iCount = 0;
+		for (pLoopSelectionGroup = firstSelectionGroup(&iLoop); pLoopSelectionGroup; pLoopSelectionGroup = nextSelectionGroup(&iLoop))
+		{
+			if ((pLoopSelectionGroup != pSkipSelectionGroup) && (pLoopSelectionGroup->AI_getMissionAIUnit() == pUnit))
+			{
+				const MissionAITypes eGroupMissionAI = pLoopSelectionGroup->AI_getMissionAIType();
+				for (int iMissionAIIndex = 0; iMissionAIIndex < iMissionAICount; iMissionAIIndex++)
+				{
+					if ((eGroupMissionAI == aeMissionAI[iMissionAIIndex]) || (NO_MISSIONAI == aeMissionAI[iMissionAIIndex]))
+					{
+						iCount += pLoopSelectionGroup->getNumUnits();
+					}
+				}
+			}
+		}
+		bridgedProfileAdd(&aSamples[(iCount == iListCount) ? 2 : 3], 0);
+		return iCount;
+#else
+		return iCount;
+#endif
+	}
+
 	for(pLoopSelectionGroup = firstSelectionGroup(&iLoop); pLoopSelectionGroup; pLoopSelectionGroup = nextSelectionGroup(&iLoop))
 	{
 		if (pLoopSelectionGroup != pSkipSelectionGroup)
 		{
 			if (pLoopSelectionGroup->AI_getMissionAIUnit() == pUnit)
 			{
-					MissionAITypes eGroupMissionAI = pLoopSelectionGroup->AI_getMissionAIType();
-					for (int iMissionAIIndex = 0; iMissionAIIndex < iMissionAICount; iMissionAIIndex++)
-			{
-					if (eGroupMissionAI == aeMissionAI[iMissionAIIndex] || NO_MISSIONAI == aeMissionAI[iMissionAIIndex])
+				MissionAITypes eGroupMissionAI = pLoopSelectionGroup->AI_getMissionAIType();
+				for (int iMissionAIIndex = 0; iMissionAIIndex < iMissionAICount; iMissionAIIndex++)
 				{
-					iCount += pLoopSelectionGroup->getNumUnits();
+					if (eGroupMissionAI == aeMissionAI[iMissionAIIndex] || NO_MISSIONAI == aeMissionAI[iMissionAIIndex])
+					{
+						iCount += pLoopSelectionGroup->getNumUnits();
+					}
 				}
 			}
 		}
 	}
-		}
 
 	return iCount;
 }

@@ -57,7 +57,10 @@
 | [Coastal land answered from a number kept per plot](coastal-land-kept.md) | 1 | flat | late | low |
 | [Collateral damage ties by plot order](collateral-ties.md) | 1 | not measured | not measured | low |
 | [Enemy-team word and team index loops](team-index.md) | 1 | not measured | late | low |
+| [Goody huts not looked for when the team knows of none](goody-search-skipped.md) | 1 | not measured | late | low |
 | [Groups heading for a plot counted per plot](mission-target-counts.md) | 1 | not measured | late | low |
+| [Groups with a unit as their mission's listed by unit](unit-targets-listed.md) | 1 | not measured | late | low |
+| [Unit AI tested first when looking for a group to join](unit-ai-tested-first.md) | 1 | not measured | late | low |
 | [Irrigation spread by an in-DLL flood](irrigation-flood.md) | 1 | grows | late | low |
 | [Joined plot groups stay known to be connected](plot-groups-joined-stay-known.md) | 1 | not measured | late | low |
 | [Nearest group found from the plots around](group-cycle-nearest.md) | 1 | not measured | late | low |

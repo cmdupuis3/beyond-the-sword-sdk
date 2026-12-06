@@ -114,6 +114,8 @@ public:
 	// Yield and route symbols asked for while CvGame::update() runs are made once, when it
 	// is about to give the exe the screen back: see CvPlot::updateSymbols().
 	bool isStockSymbolUpdates() const;		// the STOCK_SYMBOL_UPDATES define: do as stock does
+	bool isAnyRevealedGoody(TeamTypes eTeam) const;	// false only if the team knows of no goody hut on the map
+	void changeRevealedGoodyPlots(TeamTypes eTeam, int iChange);
 	void setSymbolsDeferred(bool bNewValue)	{ m_bSymbolsDeferred = bNewValue; }
 	bool isSymbolsDeferred() const			{ return m_bSymbolsDeferred; }
 	void setSymbolsDirty()					{ m_bSymbolsDirty = true; }
@@ -467,6 +469,10 @@ protected:
 	bool m_bSymbolsDirty;			// some plot has a symbol update waiting
 	bool m_bSymbolsStale;			// some plot's symbols were not made because nobody could see them
 	int m_iSymbolsNext;				// the plot updateDeferredSymbols() starts from: see there
+
+	// see isAnyRevealedGoody(); not saved
+	mutable int m_aiRevealedGoodyPlots[MAX_TEAMS];	// per team: the plots it takes to have a goody hut
+	mutable bool m_bRevealedGoodyCounted;
 
 	void rebuildTeamIndex() const;
 	void rebuildBonusPlots() const;

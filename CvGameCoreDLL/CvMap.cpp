@@ -146,6 +146,7 @@ void CvMap::reset(CvMapInitData* pInitInfo)
 	m_bSymbolsDirty = false;
 	m_bSymbolsStale = false;
 	m_iSymbolsNext = 0;
+	m_bRevealedGoodyCounted = false;
 	m_iCityLayoutUpdates = 0;
 	m_iPlotLayoutUpdates = 0;
 	m_bTeamIndexDirty = true;
@@ -593,6 +594,59 @@ void CvMap::countLayoutMade(const CvPlot* pPlot, bool bCity) const
 	bridgedProfileAdd(&aSamples[bCity ? 0 : 1][pPlot->isActiveVisible(true) ? (isNearCamera(pPlot) ? 0 : 1) : 2], 0);
 }
 #endif
+
+
+//
+// How many plots each team takes to have a goody hut (CvPlot::isRevealedGoody()): counted
+// over the map the first time it is asked for after the map is made or loaded, and kept by
+// CvPlot::setRevealedImprovementType() from then on. CvUnitAI::AI_goody() looks at every
+// plot within reach of the unit for one, long after the last hut is gone; with none known
+// to the team it has nothing to look for.
+//
+bool CvMap::isAnyRevealedGoody(TeamTypes eTeam) const
+{
+	if (!m_bRevealedGoodyCounted)
+	{
+		// counted here: the main thread's to do (BridgedThreads.h)
+		if (BridgedThreads::isInBurst())
+		{
+			return true;
+		}
+
+		for (int iTeam = 0; iTeam < MAX_TEAMS; iTeam++)
+		{
+			m_aiRevealedGoodyPlots[iTeam] = 0;
+		}
+
+		for (int iI = 0; iI < numPlotsINLINE(); iI++)
+		{
+			const CvPlot* pLoopPlot = plotByIndexINLINE(iI);
+
+			for (int iTeam = 0; iTeam < MAX_TEAMS; iTeam++)
+			{
+				const ImprovementTypes eImprovement = pLoopPlot->getRevealedImprovementType((TeamTypes)iTeam, false);
+
+				if ((eImprovement != NO_IMPROVEMENT) && GC.getImprovementInfo(eImprovement).isGoody())
+				{
+					m_aiRevealedGoodyPlots[iTeam]++;
+				}
+			}
+		}
+
+		m_bRevealedGoodyCounted = true;
+	}
+
+	return (m_aiRevealedGoodyPlots[eTeam] > 0);
+}
+
+void CvMap::changeRevealedGoodyPlots(TeamTypes eTeam, int iChange)
+{
+	if (m_bRevealedGoodyCounted)
+	{
+		m_aiRevealedGoodyPlots[eTeam] += iChange;
+		FAssert(m_aiRevealedGoodyPlots[eTeam] >= 0);
+	}
+}
 
 
 bool CvMap::isStockSymbolUpdates() const

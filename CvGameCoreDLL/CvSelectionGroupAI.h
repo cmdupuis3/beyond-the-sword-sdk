@@ -65,6 +65,9 @@ protected:
 	MissionAITypes m_eMissionAIType;
 
 	IDInfo m_missionAIUnit;
+public:
+	const IDInfo& AI_getMissionAIUnitInfo() const { return m_missionAIUnit; }	// see CvPlayerAI::AI_unitTargetMissionAIs()
+protected:
 
 	bool m_bGroupAttack;
 	int m_iGroupAttackX;

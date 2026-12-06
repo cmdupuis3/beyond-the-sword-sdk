@@ -7056,7 +7056,8 @@ bool CvUnitAI::AI_shadow(UnitAITypes eUnitAI, int iMax, int iMaxRatio, bool bWit
 			// city plot it looks at every unit on the plot. None of these tests changes anything, so
 			// their order does not matter to the result.
 			{
-				if (pLoopUnit->isGroupHead())
+				// the unit AI first: it needs no look at the unit's group, and few units have it
+				if ((pLoopUnit->AI_getUnitAIType() == eUnitAI) && pLoopUnit->isGroupHead())
 				{
 					if (!(pLoopUnit->isCargo()))
 					{
@@ -7160,6 +7161,13 @@ bool CvUnitAI::AI_group(UnitAITypes eUnitAI, int iMaxGroup, int iMaxOwnUnitAI, i
 
 	for(pLoopUnit = GET_PLAYER(getOwnerINLINE()).firstUnit(&iLoop); pLoopUnit != NULL; pLoopUnit = GET_PLAYER(getOwnerINLINE()).nextUnit(&iLoop))
 	{
+		// AI_allowGroup() says no to a unit of another unit AI, after looking up the unit's group
+		// and plot; nearly every unit of the player is one, so that is asked first.
+		if (pLoopUnit->AI_getUnitAIType() != eUnitAI)
+		{
+			continue;
+		}
+
 		CvSelectionGroup* pLoopGroup = pLoopUnit->getGroup();
 		CvPlot* pPlot = pLoopUnit->plot();
 		// AI_plotValid() is asked further in, after the tests that cost less: for a ship and a
@@ -10656,6 +10664,29 @@ bool CvUnitAI::AI_goody(int iRange)
 		return false;
 	}
 
+	// The team knows of no goody hut anywhere: none of the plots below would pass
+	// isRevealedGoody(), so nothing is searched for and no random number drawn.
+	// GOODY_VERIFY (profile builds): the plots are looked at all the same and the huts found counted.
+#ifdef BRIDGED_PROFILE
+	static BridgedProfileSample aGoodySamples[3] = { { "goody search: the team knows of no hut, plots not looked at" }, { "goody search: plots looked at" }, { "goody search verify: A HUT WHERE NONE WAS KNOWN" } };
+	static int iGoodyVerify = -1;
+	if (iGoodyVerify == -1)
+	{
+		iGoodyVerify = ((GC.getDefineINT("GOODY_VERIFY") != 0) ? 1 : 0);
+	}
+	const bool bAnyGoody = GC.getMapINLINE().isAnyRevealedGoody(getTeam());
+	bridgedProfileAdd(&aGoodySamples[bAnyGoody ? 1 : 0], 0);
+	if (!bAnyGoody && (iGoodyVerify == 0))
+	{
+		return false;
+	}
+#else
+	if (!GC.getMapINLINE().isAnyRevealedGoody(getTeam()))
+	{
+		return false;
+	}
+#endif
+
 	iSearchRange = AI_searchRange(iRange);
 
 	iBestValue = 0;
@@ -10669,6 +10700,16 @@ bool CvUnitAI::AI_goody(int iRange)
 
 			if (pLoopPlot != NULL)
 			{
+#ifdef BRIDGED_PROFILE
+				if (!bAnyGoody)
+				{
+					if (pLoopPlot->isRevealedGoody(getTeam()))
+					{
+						bridgedProfileAdd(&aGoodySamples[2], 0);
+					}
+					continue;
+				}
+#endif
 				if (AI_plotValid(pLoopPlot))
 				{
 					if (pLoopPlot->isRevealedGoody(getTeam()))

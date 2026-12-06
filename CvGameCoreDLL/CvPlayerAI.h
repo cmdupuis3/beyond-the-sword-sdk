@@ -53,6 +53,8 @@ public:
 	void AI_updateFoundValues(bool bStartingLoc = false) const;
 	void AI_invalidateFoundValueCache() const;
 	void AI_changeMissionTargetGroups(const CvPlot* pPlot, int iChange);
+	void AI_changeMissionUnitGroups(const IDInfo& kUnit, int iGroupID, bool bAdd);
+	const std::vector<int>* AI_missionUnitGroups(const CvUnit* pUnit) const;
 	bool AI_isMissionTargetNear(const CvPlot* pPlot, int iRange) const;
 	void AI_updateFoundValuesAhead() const;
 	void AI_updateBestBuildsAhead();
@@ -444,6 +446,10 @@ protected:
 	// see AI_plotTargetMissionAIs(); not saved
 	mutable std::vector<unsigned short> m_aiMissionTargetGroups;	// per plot: the groups whose mission plot it is
 	mutable bool m_bMissionTargetsDirty;
+
+	// see AI_unitTargetMissionAIs(); not saved
+	mutable std::map<std::pair<int, int>, std::vector<int> > m_aaiMissionUnitGroups;	// per unit (owner, ID): the IDs of the groups whose mission unit it is
+	mutable bool m_bMissionUnitsDirty;
 
 	void AI_updateFoundValuesAll() const;
 	void AI_refreshFoundValues(bool bAhead) const;
