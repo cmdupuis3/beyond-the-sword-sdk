@@ -7,7 +7,7 @@
 | Scales with map size | not measured |
 | Scales with game era | late |
 | Value | low |
-| Commits | (this commit) |
+| Commits | `5bbc9df` |
 
 ## What it does
 [Plot groups checked near what changed](plot-groups-checked-near-changes.md) remembers a
