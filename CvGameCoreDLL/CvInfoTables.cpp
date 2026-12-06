@@ -34,6 +34,7 @@ namespace
 		std::vector<ImprovementTypes> aeFinalImprovement;
 		std::vector<std::vector<UnitTypes> > aaeUpgradeUnits;	// [civilization * units + unit]
 		std::vector<std::vector<BuildingClassTypes> > aaePrereqBuildingClasses;
+		std::vector<std::vector<BuildingTypes> > aaeBonusBuildings;
 	};
 
 	struct TeamTechs
@@ -164,6 +165,30 @@ namespace
 				if (kBuilding.getPrereqNumOfBuildingClass(iJ) >= 1)
 				{
 					kTables.aaePrereqBuildingClasses[iI].push_back((BuildingClassTypes)iJ);
+				}
+			}
+		}
+
+		const int iNumBonuses = kTables.aiCounts[COUNT_BONUSES];
+
+		kTables.aaeBonusBuildings.clear();
+		kTables.aaeBonusBuildings.resize(iNumBonuses);
+
+		for (iI = 0; iI < iNumBonuses; iI++)
+		{
+			for (iJ = 0; iJ < iNumBuildings; iJ++)
+			{
+				const CvBuildingInfo& kBuilding = GC.getBuildingInfo((BuildingTypes)iJ);
+				bool bConcerned = ((kBuilding.getBonusHealthChanges(iI) != 0) || (kBuilding.getBonusHappinessChanges(iI) != 0) || (kBuilding.getPowerBonus() == iI));
+
+				for (int iYield = 0; !bConcerned && (iYield < NUM_YIELD_TYPES); iYield++)
+				{
+					bConcerned = (kBuilding.getBonusYieldModifier(iI, iYield) != 0);
+				}
+
+				if (bConcerned)
+				{
+					kTables.aaeBonusBuildings[iI].push_back((BuildingTypes)iJ);
 				}
 			}
 		}
@@ -377,6 +402,13 @@ const std::vector<BuildingClassTypes>& CvInfoTables::prereqBuildingClasses(Build
 {
 	FAssert(eBuilding >= 0 && eBuilding < GC.getNumBuildingInfos());
 	return tables().aaePrereqBuildingClasses[eBuilding];
+}
+
+
+const std::vector<BuildingTypes>& CvInfoTables::bonusBuildings(BonusTypes eBonus)
+{
+	FAssert(eBonus >= 0 && eBonus < GC.getNumBonusInfos());
+	return tables().aaeBonusBuildings[eBonus];
 }
 
 

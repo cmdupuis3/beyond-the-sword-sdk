@@ -42,6 +42,10 @@ namespace CvInfoTables
 	// the building classes this building needs some number of, in building class order
 	const std::vector<BuildingClassTypes>& prereqBuildingClasses(BuildingTypes eBuilding);
 
+	// the buildings a city's having the bonus matters to: those that change health or
+	// happiness with it, get power from it or have a yield modifier for it, in building order
+	const std::vector<BuildingTypes>& bonusBuildings(BonusTypes eBonus);
+
 	// the team has the build's technology (CvBuildInfo::getTechPrereq())
 	bool isBuildTech(TeamTypes eTeam, BuildTypes eBuild);
 

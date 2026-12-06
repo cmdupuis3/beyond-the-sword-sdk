@@ -3602,26 +3602,62 @@ int CvCity::getBonusHappiness(BonusTypes eBonus) const
 }
 
 
+//
+// getBonusPower(), getBonusYieldRateModifier() and processBonus() went through every building
+// of the game for what it does with one bonus, which nearly all of them answer with nothing.
+// They go through CvInfoTables::bonusBuildings(), the buildings that answer with something,
+// in the same order. A city gains and loses bonuses in great numbers: a resource traded or a
+// trade ended takes every traded and free resource of the capital off all the owner's
+// connected cities and puts them back (CvPlot::updatePlotGroupBonus()).
+//
+// INFO_TABLE_VERIFY (profile builds): the sums are also made the stock way and compared.
+//
+#ifdef BRIDGED_PROFILE
+static void bonusBuildingsVerify(bool bSame)
+{
+	static BridgedProfileSample aSamples[2] = { { "bonus buildings verify: same sum" }, { "bonus buildings verify: SUM DIFFERS" } };
+	bridgedProfileAdd(&aSamples[bSame ? 0 : 1], 0);
+}
+#endif
+
 int CvCity::getBonusPower(BonusTypes eBonus, bool bDirty) const
 {
 	int iCount;
-	int iI;
 
 	iCount = 0;
 
-	for (iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+	const std::vector<BuildingTypes>& aeBuildings = CvInfoTables::bonusBuildings(eBonus);
+
+	for (size_t iBuilding = 0; iBuilding < aeBuildings.size(); iBuilding++)
 	{
-		if (getNumActiveBuilding((BuildingTypes)iI) > 0)
+		const BuildingTypes eBuilding = aeBuildings[iBuilding];
+
+		if (getNumActiveBuilding(eBuilding) > 0)
 		{
-			if (GC.getBuildingInfo((BuildingTypes) iI).getPowerBonus() == eBonus)
+			if (GC.getBuildingInfo(eBuilding).getPowerBonus() == eBonus)
 			{
-				if (GC.getBuildingInfo((BuildingTypes) iI).isDirtyPower() == bDirty)
+				if (GC.getBuildingInfo(eBuilding).isDirtyPower() == bDirty)
 				{
-					iCount += getNumActiveBuilding((BuildingTypes)iI);
+					iCount += getNumActiveBuilding(eBuilding);
 				}
 			}
 		}
 	}
+
+#ifdef BRIDGED_PROFILE
+	if (CvInfoTables::isVerify())
+	{
+		int iStock = 0;
+		for (int iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+		{
+			if ((getNumActiveBuilding((BuildingTypes)iI) > 0) && (GC.getBuildingInfo((BuildingTypes)iI).getPowerBonus() == eBonus) && (GC.getBuildingInfo((BuildingTypes)iI).isDirtyPower() == bDirty))
+			{
+				iStock += getNumActiveBuilding((BuildingTypes)iI);
+			}
+		}
+		bonusBuildingsVerify(iStock == iCount);
+	}
+#endif
 
 	return iCount;
 }
@@ -3630,14 +3666,27 @@ int CvCity::getBonusPower(BonusTypes eBonus, bool bDirty) const
 int CvCity::getBonusYieldRateModifier(YieldTypes eIndex, BonusTypes eBonus) const
 {
 	int iModifier;
-	int iI;
 
 	iModifier = 0;
 
-	for (iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+	const std::vector<BuildingTypes>& aeBuildings = CvInfoTables::bonusBuildings(eBonus);
+
+	for (size_t iBuilding = 0; iBuilding < aeBuildings.size(); iBuilding++)
 	{
-		iModifier += getNumActiveBuilding((BuildingTypes)iI) * GC.getBuildingInfo((BuildingTypes) iI).getBonusYieldModifier(eBonus, eIndex);
+		iModifier += getNumActiveBuilding(aeBuildings[iBuilding]) * GC.getBuildingInfo(aeBuildings[iBuilding]).getBonusYieldModifier(eBonus, eIndex);
 	}
+
+#ifdef BRIDGED_PROFILE
+	if (CvInfoTables::isVerify())
+	{
+		int iStock = 0;
+		for (int iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+		{
+			iStock += getNumActiveBuilding((BuildingTypes)iI) * GC.getBuildingInfo((BuildingTypes)iI).getBonusYieldModifier(eBonus, eIndex);
+		}
+		bonusBuildingsVerify(iStock == iModifier);
+	}
+#endif
 
 	return iModifier;
 }
@@ -3650,13 +3699,17 @@ void CvCity::processBonus(BonusTypes eBonus, int iChange)
 	int iGoodValue;
 	int iBadValue;
 
+	// see getBonusPower(): the buildings that do something with the bonus
+	const std::vector<BuildingTypes>& aeBuildings = CvInfoTables::bonusBuildings(eBonus);
+	const int iNumBuildings = (int)aeBuildings.size();
+
 	iValue = GC.getBonusInfo(eBonus).getHealth();
 	iGoodValue = std::max(0, iValue);
 	iBadValue = std::min(0, iValue);
 
-	for (iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+	for (iI = 0; iI < iNumBuildings; iI++)
 	{
-		iValue = GC.getBuildingInfo((BuildingTypes) iI).getBonusHealthChanges(eBonus) * getNumActiveBuilding((BuildingTypes)iI);
+		iValue = GC.getBuildingInfo(aeBuildings[iI]).getBonusHealthChanges(eBonus) * getNumActiveBuilding(aeBuildings[iI]);
 
 		if (iValue >= 0)
 		{
@@ -3667,6 +3720,20 @@ void CvCity::processBonus(BonusTypes eBonus, int iChange)
 			iBadValue += iValue;
 		}
 	}
+
+#ifdef BRIDGED_PROFILE
+	if (CvInfoTables::isVerify())
+	{
+		int iStockGood = std::max(0, GC.getBonusInfo(eBonus).getHealth());
+		int iStockBad = std::min(0, GC.getBonusInfo(eBonus).getHealth());
+		for (iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+		{
+			iValue = GC.getBuildingInfo((BuildingTypes)iI).getBonusHealthChanges(eBonus) * getNumActiveBuilding((BuildingTypes)iI);
+			((iValue >= 0) ? iStockGood : iStockBad) += iValue;
+		}
+		bonusBuildingsVerify((iStockGood == iGoodValue) && (iStockBad == iBadValue));
+	}
+#endif
 
 	changeBonusGoodHealth(iGoodValue * iChange);
 	changeBonusBadHealth(iBadValue * iChange);
@@ -3676,9 +3743,9 @@ void CvCity::processBonus(BonusTypes eBonus, int iChange)
 	iGoodValue = std::max(0, iValue);
 	iBadValue = std::min(0, iValue);
 
-	for (iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+	for (iI = 0; iI < iNumBuildings; iI++)
 	{
-		iValue = getNumActiveBuilding((BuildingTypes)iI) * GC.getBuildingInfo((BuildingTypes) iI).getBonusHappinessChanges(eBonus);
+		iValue = getNumActiveBuilding(aeBuildings[iI]) * GC.getBuildingInfo(aeBuildings[iI]).getBonusHappinessChanges(eBonus);
 
 		if (iValue >= 0)
 		{
@@ -3689,6 +3756,20 @@ void CvCity::processBonus(BonusTypes eBonus, int iChange)
 			iBadValue += iValue;
 		}
 	}
+
+#ifdef BRIDGED_PROFILE
+	if (CvInfoTables::isVerify())
+	{
+		int iStockGood = std::max(0, GC.getBonusInfo(eBonus).getHappiness());
+		int iStockBad = std::min(0, GC.getBonusInfo(eBonus).getHappiness());
+		for (iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+		{
+			iValue = getNumActiveBuilding((BuildingTypes)iI) * GC.getBuildingInfo((BuildingTypes)iI).getBonusHappinessChanges(eBonus);
+			((iValue >= 0) ? iStockGood : iStockBad) += iValue;
+		}
+		bonusBuildingsVerify((iStockGood == iGoodValue) && (iStockBad == iBadValue));
+	}
+#endif
 
 	changeBonusGoodHappiness(iGoodValue * iChange);
 	changeBonusBadHappiness(iBadValue * iChange);
