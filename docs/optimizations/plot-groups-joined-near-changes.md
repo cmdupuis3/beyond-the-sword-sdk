@@ -7,7 +7,7 @@
 | Scales with map size | grows |
 | Scales with game era | const |
 | Value | medium |
-| Commits | (this commit) |
+| Commits | `d5a4f12` |
 
 ## What it does
 After its networks are checked, `CvPlayer::updatePlotGroups()` visits every plot of the map
