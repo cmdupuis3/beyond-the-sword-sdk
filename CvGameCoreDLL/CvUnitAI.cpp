@@ -7048,7 +7048,8 @@ bool CvUnitAI::AI_shadow(UnitAITypes eUnitAI, int iMax, int iMaxRatio, bool bWit
 			// city plot it looks at every unit on the plot. None of these tests changes anything, so
 			// their order does not matter to the result.
 			{
-				if (pLoopUnit->isGroupHead())
+				// the unit AI first: it needs no look at the unit's group, and few units have it
+				if ((pLoopUnit->AI_getUnitAIType() == eUnitAI) && pLoopUnit->isGroupHead())
 				{
 					if (!(pLoopUnit->isCargo()))
 					{
@@ -7152,6 +7153,13 @@ bool CvUnitAI::AI_group(UnitAITypes eUnitAI, int iMaxGroup, int iMaxOwnUnitAI, i
 
 	for(pLoopUnit = GET_PLAYER(getOwnerINLINE()).firstUnit(&iLoop); pLoopUnit != NULL; pLoopUnit = GET_PLAYER(getOwnerINLINE()).nextUnit(&iLoop))
 	{
+		// AI_allowGroup() says no to a unit of another unit AI, after looking up the unit's group
+		// and plot; nearly every unit of the player is one, so that is asked first.
+		if (pLoopUnit->AI_getUnitAIType() != eUnitAI)
+		{
+			continue;
+		}
+
 		CvSelectionGroup* pLoopGroup = pLoopUnit->getGroup();
 		CvPlot* pPlot = pLoopUnit->plot();
 		// AI_plotValid() is asked further in, after the tests that cost less: for a ship and a

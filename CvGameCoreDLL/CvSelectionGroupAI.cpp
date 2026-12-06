@@ -1352,6 +1352,22 @@ void CvSelectionGroupAI::AI_setMissionAI(MissionAITypes eNewMissionAI, CvPlot* p
 				GET_PLAYER(getOwnerINLINE()).AI_changeMissionTargetGroups(pNewPlot, 1);
 			}
 		}
+
+		// and of the groups that have each unit as their mission's: see CvPlayerAI::AI_unitTargetMissionAIs()
+		const IDInfo kNewUnit = ((pNewUnit != NULL) ? pNewUnit->getIDInfo() : IDInfo());
+
+		if (!(m_missionAIUnit == kNewUnit))
+		{
+			if (m_missionAIUnit.iID != FFreeList::INVALID_INDEX)
+			{
+				GET_PLAYER(getOwnerINLINE()).AI_changeMissionUnitGroups(m_missionAIUnit, getID(), false);
+			}
+
+			if (kNewUnit.iID != FFreeList::INVALID_INDEX)
+			{
+				GET_PLAYER(getOwnerINLINE()).AI_changeMissionUnitGroups(kNewUnit, getID(), true);
+			}
+		}
 	}
 
 	m_eMissionAIType = eNewMissionAI;
