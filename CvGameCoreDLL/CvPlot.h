@@ -65,6 +65,7 @@ public:
 	void updateSymbols();
 	void cityBuildsChanged() const;
 	bool updateDeferredSymbols();
+	bool isDeferredSymbolsWaiting() const;
 	bool isFeatureArtSeen() const;
 
 	void updateMinimapColor();

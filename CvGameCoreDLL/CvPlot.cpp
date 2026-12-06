@@ -757,6 +757,14 @@ bool CvPlot::updateDeferredSymbols()
 }
 
 
+// Whether updateDeferredSymbols() would make yield or route symbols: the two that
+// CvMap::updateDeferredSymbols() lets wait for a plot away from the camera.
+bool CvPlot::isDeferredSymbolsWaiting() const
+{
+	return (m_bYieldSymbolsDirty || m_bRouteSymbolDirty || (m_bYieldSymbolsSkipped && isRevealed(GC.getGameINLINE().getActiveTeam(), true)));
+}
+
+
 // Whether the active team has revealed this plot or one next to it. The plots next to it
 // count because the engine may fit a plot's trees to those around it.
 bool CvPlot::isFeatureArtSeen() const
