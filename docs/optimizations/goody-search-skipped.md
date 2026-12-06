@@ -7,7 +7,7 @@
 | Scales with map size | not measured |
 | Scales with game era | late |
 | Value | low |
-| Commits | (this commit) |
+| Commits | `6992bc0` |
 
 ## What it does
 `CvUnitAI::AI_goody()` looks at every plot within reach of an exploring or attacking unit

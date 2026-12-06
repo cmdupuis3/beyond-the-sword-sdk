@@ -7,7 +7,7 @@
 | Scales with map size | not measured |
 | Scales with game era | late |
 | Value | low |
-| Commits | (this commit) |
+| Commits | `4cd9aa7` |
 
 ## What it does
 `CvPlayerAI::AI_unitTargetMissionAIs()` answers "how many units have this unit as the unit
