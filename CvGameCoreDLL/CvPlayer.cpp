@@ -11936,8 +11936,8 @@ void CvPlayer::resetGroupCyclePlaces()
 
 CLLNode<int>* CvPlayer::findGroupCyclePlace(int iID) const
 {
-	std::map<int, CLLNode<int>*>::const_iterator it = m_groupCyclePlaces.find(iID);
-	return ((it != m_groupCyclePlaces.end()) ? it->second : NULL);
+	std::map<int, GroupCyclePlace>::const_iterator it = m_groupCyclePlaces.find(iID);
+	return ((it != m_groupCyclePlaces.end()) ? it->second.pNode : NULL);
 }
 
 
@@ -11950,10 +11950,47 @@ void CvPlayer::noteGroupCyclePlace(CLLNode<int>* pNode)
 		return;
 	}
 
-	if (!(m_groupCyclePlaces.insert(std::make_pair(pNode->m_data, pNode)).second))
+	// its number: between those of the nodes before and after it, or a step from the one there is
+	static const long long GROUP_CYCLE_STEP = (1LL << 32);
+	static const long long GROUP_CYCLE_LIMIT = (1LL << 61);
+	const CLLNode<int>* pPrevNode = m_groupCycle.prev(pNode);
+	const CLLNode<int>* pNextNode = m_groupCycle.next(pNode);
+	std::map<int, GroupCyclePlace>::const_iterator itPrev = ((pPrevNode != NULL) ? m_groupCyclePlaces.find(pPrevNode->m_data) : m_groupCyclePlaces.end());
+	std::map<int, GroupCyclePlace>::const_iterator itNext = ((pNextNode != NULL) ? m_groupCyclePlaces.find(pNextNode->m_data) : m_groupCyclePlaces.end());
+	const bool bPrev = ((itPrev != m_groupCyclePlaces.end()) && (itPrev->second.pNode == pPrevNode));
+	const bool bNext = ((itNext != m_groupCyclePlaces.end()) && (itNext->second.pNode == pNextNode));
+	bool bRenumber = false;
+
+	GroupCyclePlace kPlace;
+	kPlace.pNode = pNode;
+	kPlace.llOrder = 0;
+
+	if (bPrev && bNext)
+	{
+		kPlace.llOrder = itPrev->second.llOrder + ((itNext->second.llOrder - itPrev->second.llOrder) / 2);
+		bRenumber = (kPlace.llOrder == itPrev->second.llOrder);	// no number left between the two
+	}
+	else if (bPrev)
+	{
+		kPlace.llOrder = itPrev->second.llOrder + GROUP_CYCLE_STEP;
+	}
+	else if (bNext)
+	{
+		kPlace.llOrder = itNext->second.llOrder - GROUP_CYCLE_STEP;
+	}
+	if ((kPlace.llOrder > GROUP_CYCLE_LIMIT) || (kPlace.llOrder < -GROUP_CYCLE_LIMIT))
+	{
+		bRenumber = true;
+	}
+
+	if (!(m_groupCyclePlaces.insert(std::make_pair(pNode->m_data, kPlace)).second))
 	{
 		m_bGroupCyclePlaces = false;
 		m_groupCyclePlaces.clear();
+	}
+	else if (bRenumber)
+	{
+		renumberGroupCycle();
 	}
 }
 
@@ -11966,6 +12003,129 @@ void CvPlayer::noteGroupCyclePlace(CLLNode<int>* pNode)
 // search then ends at the first node whose group has that unit as its head, and a unit is
 // the head of its own group only. Only the search for the nearest group, when the unit is
 // alone on its plot, still goes through the list.
+// The nodes are numbered again along the list, a step apart: when no number is left between
+// two of them.
+void CvPlayer::renumberGroupCycle()
+{
+	long long llOrder = 0;
+
+	for (CLLNode<int>* pNode = headGroupCycleNode(); pNode != NULL; pNode = nextGroupCycleNode(pNode))
+	{
+		std::map<int, GroupCyclePlace>::iterator it = m_groupCyclePlaces.find(pNode->m_data);
+
+		if ((it == m_groupCyclePlaces.end()) || (it->second.pNode != pNode))
+		{
+			m_bGroupCyclePlaces = false;
+			m_groupCyclePlaces.clear();
+			return;
+		}
+		it->second.llOrder = llOrder;
+		llOrder += (1LL << 32);
+	}
+}
+
+
+//
+// The node updateGroupCycle() puts a unit's group in front of when no other group's head
+// stands on the unit's plot: that of the group whose head unit is nearest by plotDistance(),
+// the first such in the list. Stock went through the list, some hundreds of groups late in
+// a game, for every plot a unit moves. Here the plots around the unit are gone through
+// instead, ring by ring, for head units of this player's groups that are in the list; a
+// ring is at least its number of plots away, so the search ends once a ring's number has
+// reached the least distance found. Among heads equally near, the node with the lowest
+// number (GroupCyclePlace::llOrder) is the first in the list.
+//
+// Returns false, for the list to be gone through as before, if the list is short, if the
+// rings have covered more plots than twice the list's length without settling it, or if a
+// unit is between two plots (CvUnit::isUnitBetweenPlots()): that unit, which may head a
+// group of the list, is on no plot's list of units then.
+//
+// GROUP_CYCLE_SCAN switches this off with the rest; GROUP_CYCLE_VERIFY checks it.
+//
+bool CvPlayer::findNearestGroupCycle(const CvUnit* pUnit, CLLNode<int>*& pBestNode) const
+{
+	const int iLength = m_groupCycle.getLength();
+
+	if ((iLength < 24) || CvUnit::isUnitBetweenPlots())
+	{
+		return false;
+	}
+
+	const CvMap& kMap = GC.getMapINLINE();
+	const int iX = pUnit->getX_INLINE();
+	const int iY = pUnit->getY_INLINE();
+	const int iMaxRange = std::max(kMap.getGridWidthINLINE(), kMap.getGridHeightINLINE());
+	int iPlotsLeft = (iLength * 2);
+	int iBestValue = MAX_INT;
+	long long llBestOrder = 0;
+	CLLNode<int>* pBest = NULL;
+
+	for (int iRange = 1; iRange <= iMaxRange; iRange++)
+	{
+		for (int iDX = -iRange; iDX <= iRange; iDX++)
+		{
+			// the two ends of the column on its edges, the whole column at the sides
+			for (int iDY = -iRange; iDY <= iRange; iDY += (((iDX == -iRange) || (iDX == iRange)) ? 1 : (2 * iRange)))
+			{
+				const CvPlot* pLoopPlot = plotXY(iX, iY, iDX, iDY);
+
+				if (pLoopPlot == NULL)
+				{
+					continue;
+				}
+
+				for (CLLNode<IDInfo>* pUnitNode = pLoopPlot->headUnitNode(); pUnitNode != NULL; pUnitNode = pLoopPlot->nextUnitNode(pUnitNode))
+				{
+					if (pUnitNode->m_data.eOwner != getID())
+					{
+						continue;
+					}
+
+					const CvUnit* pLoopUnit = ::getUnit(pUnitNode->m_data);
+
+					if ((pLoopUnit == NULL) || !(pLoopUnit->isGroupHead()))
+					{
+						continue;
+					}
+
+					std::map<int, GroupCyclePlace>::const_iterator it = m_groupCyclePlaces.find(pLoopUnit->getGroupID());
+
+					if (it == m_groupCyclePlaces.end())
+					{
+						continue;
+					}
+
+					const int iValue = plotDistance(iX, iY, pLoopUnit->getX_INLINE(), pLoopUnit->getY_INLINE());
+
+					if ((iValue < iBestValue) || ((iValue == iBestValue) && (it->second.llOrder < llBestOrder)))
+					{
+						iBestValue = iValue;
+						llBestOrder = it->second.llOrder;
+						pBest = it->second.pNode;
+					}
+				}
+			}
+		}
+
+		if (iBestValue <= iRange)
+		{
+			// every plot of a later ring is farther than this
+			pBestNode = pBest;
+			return true;
+		}
+
+		iPlotsLeft -= (8 * iRange);
+
+		if (iPlotsLeft < 0)
+		{
+			return false;
+		}
+	}
+
+	return false;
+}
+
+
 void CvPlayer::updateGroupCycle(CvUnit* pUnit)
 {
 	CLLNode<IDInfo>* pUnitNode;
@@ -12035,9 +12195,22 @@ void CvPlayer::updateGroupCycle(CvUnit* pUnit)
 	iBestValue = MAX_INT;
 	pBestSelectionGroupNode = NULL;
 
-	const bool bPlaces = (m_bGroupCyclePlaces && !isGroupCycleScanned() && ((pBeforeUnit != NULL) || (pAfterUnit != NULL)));
+	bool bPlaces = (m_bGroupCyclePlaces && !isGroupCycleScanned() && ((pBeforeUnit != NULL) || (pAfterUnit != NULL)));
+#ifdef BRIDGED_PROFILE
+	bool bNearestFound = false;
+#endif
 
-	if (bPlaces)
+	if (!bPlaces && m_bGroupCyclePlaces && !isGroupCycleScanned() && (pBeforeUnit == NULL) && (pAfterUnit == NULL))
+	{
+		// no head on the plot: the nearest group, from the plots around (findNearestGroupCycle())
+		bPlaces = findNearestGroupCycle(pUnit, pBestSelectionGroupNode);
+#ifdef BRIDGED_PROFILE
+		bNearestFound = bPlaces;
+		static BridgedProfileSample aNearest[2] = { { "group cycle nearest: found from the plots around" }, { "group cycle nearest: list gone through" } };
+		bridgedProfileAdd(&aNearest[bPlaces ? 0 : 1], 0);
+#endif
+	}
+	else if (bPlaces)
 	{
 		// the node of the group whose head is the unit found on the plot, if this player
 		// has such a group and it is in the list (the unit's own group has just left it)
@@ -12118,8 +12291,9 @@ void CvPlayer::updateGroupCycle(CvUnit* pUnit)
 #ifdef BRIDGED_PROFILE
 	if (bPlaces && (iVerify != 0))
 	{
-		static BridgedProfileSample aVerify[2] = { { "group cycle verify: same place" }, { "group cycle verify: PLACE DIFFERS" } };
-		bridgedProfileAdd(&aVerify[(pPlaceNode == pBestSelectionGroupNode) ? 0 : 1], 0, 1);
+		static BridgedProfileSample aVerify[2][2] = { { { "group cycle verify: same place" }, { "group cycle verify: PLACE DIFFERS" } },
+			{ { "group cycle verify, nearest group: same place" }, { "group cycle verify, nearest group: PLACE DIFFERS" } } };
+		bridgedProfileAdd(&aVerify[bNearestFound ? 1 : 0][(pPlaceNode == pBestSelectionGroupNode) ? 0 : 1], 0, 1);
 	}
 	{
 		static BridgedProfileSample aCase[4] = {
@@ -12192,8 +12366,8 @@ CLLNode<int>* CvPlayer::deleteGroupCycleNode(CLLNode<int>* pNode)
 {
 	if (m_bGroupCyclePlaces)
 	{
-		std::map<int, CLLNode<int>*>::iterator it = m_groupCyclePlaces.find(pNode->m_data);
-		if ((it != m_groupCyclePlaces.end()) && (it->second == pNode))
+		std::map<int, GroupCyclePlace>::iterator it = m_groupCyclePlaces.find(pNode->m_data);
+		if ((it != m_groupCyclePlaces.end()) && (it->second.pNode == pNode))
 		{
 			m_groupCyclePlaces.erase(it);
 		}

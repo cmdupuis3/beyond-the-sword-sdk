@@ -1232,8 +1232,17 @@ protected:
 	CLinkList<int> m_groupCycle;
 	// Where each group is in m_groupCycle, by group ID: see updateGroupCycle(). Not saved.
 	// m_bGroupCyclePlaces is false while the list is not known to hold each ID once.
-	std::map<int, CLLNode<int>*> m_groupCyclePlaces;
+	// llOrder rises along the list, so that of two nodes the earlier is known without going
+	// through it: see findNearestGroupCycle().
+	struct GroupCyclePlace
+	{
+		CLLNode<int>* pNode;
+		long long llOrder;
+	};
+	std::map<int, GroupCyclePlace> m_groupCyclePlaces;
 	bool m_bGroupCyclePlaces;
+	void renumberGroupCycle();
+	bool findNearestGroupCycle(const CvUnit* pUnit, CLLNode<int>*& pBestNode) const;
 	void resetGroupCyclePlaces();
 	CLLNode<int>* findGroupCyclePlace(int iID) const;
 	void noteGroupCyclePlace(CLLNode<int>* pNode);

@@ -9309,6 +9309,8 @@ int CvUnit::getY() const
 }
 
 
+int CvUnit::s_iUnitsBetweenPlots = 0;
+
 void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool bCheckPlotVisible)
 {
 	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
@@ -9448,6 +9450,10 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 	MOVE_LAP(kLap, "setXY: units and goody on the new plot")
 	pOldPlot = plot();
 
+	// From here until the unit is on its new plot's list of units, or off the map, it is on
+	// no plot's list or on the list of a plot it does not stand on: see isUnitBetweenPlots().
+	s_iUnitsBetweenPlots++;
+
 	if (pOldPlot != NULL)
 	{
 		pOldPlot->removeUnit(this, bUpdate && !hasCargo());
@@ -9544,6 +9550,7 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 	{
 		m_iX = INVALID_PLOT_COORD;
 		m_iY = INVALID_PLOT_COORD;
+		s_iUnitsBetweenPlots--;	// off the map
 	}
 
 	FAssertMsg(plot() == pNewPlot, "plot is expected to equal pNewPlot");
@@ -9593,6 +9600,7 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 		MOVE_LAP(kLap, "setXY: new plot, sight")
 
 		pNewPlot->addUnit(this, bUpdate && !hasCargo());
+		s_iUnitsBetweenPlots--;
 		MOVE_LAP(kLap, "setXY: new plot, unit list")
 
 		pNewPlot->area()->changeUnitsPerPlayer(getOwnerINLINE(), 1);

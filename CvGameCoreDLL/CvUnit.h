@@ -446,6 +446,10 @@ public:
 	}
 #endif
 	void setXY(int iX, int iY, bool bGroup = false, bool bUpdate = true, bool bShow = false, bool bCheckPlotVisible = false);	// Exposed to Python
+	// True while some unit is being moved from one plot's list of units to another's (setXY()):
+	// what stands on a plot cannot then be read from the plots' lists.
+	static bool isUnitBetweenPlots() { return (s_iUnitsBetweenPlots > 0); }
+	static int s_iUnitsBetweenPlots;
 	bool at(int iX, int iY) const;																														// Exposed to Python
 	DllExport bool atPlot(const CvPlot* pPlot) const;																					// Exposed to Python
 	DllExport CvPlot* plot() const;																														// Exposed to Python
