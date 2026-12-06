@@ -7,7 +7,7 @@
 | Scales with map size | grows |
 | Scales with game era | late |
 | Value | medium |
-| Commits | (this commit) |
+| Commits | `69da1b8` |
 
 ## What it does
 `AI_chooseProduction()` looks for the best building several times over, once for each kind
