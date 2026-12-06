@@ -11,6 +11,7 @@
 #include "FProfiler.h"
 #include "CvGameCoreUtils.h"
 #include <algorithm>
+#include "ProbeLap.h"
 
 //
 // How many plots of the group can be reached from pStart along the group's own trade
@@ -100,8 +101,21 @@ namespace
 // connections of many plots at once makes groups not known: for war or peace, terrain or river
 // trade, a vassal or open borders, the groups of the teams concerned, the only ones whose
 // connections read them (connectionsChangedForTeam()); for a player changing team, every group
-// (connectionsChangedEverywhere()). So does a group being joined to another. The flood's
-// answer is the same either way.
+// (connectionsChangedEverywhere()). The flood's answer is the same either way.
+//
+// A group being joined to another made the result not known as well, since a connection may
+// lead one way only: isTradeNetworkConnected() asks whether both plots are revealed only if
+// its own plot has no owner, so a step from an owned plot the team has not revealed to an
+// unowned one need not lead back. That is the only such case: every other test of it reads
+// the same with the plots exchanged. So in a group all of whose plots the team has revealed
+// (m_bKnownTwoWay) every step between two plots in the trade network leads both ways, and if
+// the flood reaches every plot from the first, every plot reaches every other. Two such
+// groups, joined by a step that also leads both ways, are one such group, whichever plot
+// comes first: the joined group stays known (CvMap::combinePlotGroups(), isMergeKnown()).
+// A group of one plot is connected, and is known from the start (init()); a plot that joins
+// a group does so by a step the flood would take, as before.
+//
+// PLOT_GROUP_MERGE_FORGETS: a global define that makes a joined group not known, as before.
 //
 // PLOT_GROUP_FLOOD_ALWAYS: a global define that floods the group every time, as stock did.
 // PLOT_GROUP_FLOOD_VERIFY: a global define for profile builds; set, a group found connected
@@ -312,6 +326,70 @@ void CvPlotGroup::forgetConnected()
 	m_iKnownTeamEpoch = -1;
 	m_iKnownHead = -1;
 	m_aiChangedPlots.clear();
+	m_bKnownTwoWay = false;
+}
+
+namespace
+{
+	bool plotGroupMergeForgets()
+	{
+		static int iForgets = -1;
+		if (iForgets == -1)
+		{
+			iForgets = (((GC.getDefineINT("PLOT_GROUP_MERGE_FORGETS") != 0) || plotGroupFloodAlways()) ? 1 : 0);
+		}
+		return (iForgets != 0);
+	}
+}
+
+// Whether the flood would reach every plot of the group from its first plot now, every plot
+// is revealed to the owner's team, and the first plot is in the trade network (the flood
+// does not ask that of the plot it starts from): then every plot reaches every other.
+bool CvPlotGroup::isMergeKnown()
+{
+	if (plotGroupMergeForgets() || !m_bKnownTwoWay)
+	{
+		return false;
+	}
+
+	CLLNode<XYCoords>* pHeadNode = headPlotsNode();
+
+	if (pHeadNode == NULL)
+	{
+		return false;
+	}
+
+	const CvPlot* pHead = GC.getMapINLINE().plotSorenINLINE(pHeadNode->m_data.iX, pHeadNode->m_data.iY);
+
+	return (isKnownConnected(pHead, true) && pHead->isTradeNetwork(GET_PLAYER(getOwnerINLINE()).getTeam()));
+}
+
+// The group has just had another joined to it, and the two were known as isMergeKnown() says.
+void CvPlotGroup::setMergeKnown()
+{
+	CLLNode<XYCoords>* pHeadNode = headPlotsNode();
+
+	m_iKnownEpoch = s_iConnectionEpoch;
+	m_iKnownTeamEpoch = s_aiTeamConnectionEpoch[GET_PLAYER(getOwnerINLINE()).getTeam()];
+	m_iKnownHead = plotIndex(GC.getMapINLINE().plotSorenINLINE(pHeadNode->m_data.iX, pHeadNode->m_data.iY));
+	m_aiChangedPlots.clear();
+	m_bKnownTwoWay = true;
+}
+
+void CvPlotGroup::plotUnrevealed(const CvPlot* pPlot, TeamTypes eTeam)
+{
+	for (int iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
+	{
+		if (GET_PLAYER((PlayerTypes)iI).getTeam() == eTeam)
+		{
+			CvPlotGroup* pPlotGroup = pPlot->getPlotGroup((PlayerTypes)iI);
+
+			if (pPlotGroup != NULL)
+			{
+				pPlotGroup->m_bKnownTwoWay = false;
+			}
+		}
+	}
 }
 
 void CvPlotGroup::noteChangedPlot(int iPlotIndex)
@@ -341,14 +419,18 @@ void CvPlotGroup::noteChangedPlot(int iPlotIndex)
 
 // Whether every plot of the group is known to be reached from pHead, the group's first plot,
 // by the flood: see above.
-bool CvPlotGroup::isKnownConnected(const CvPlot* pHead)
+bool CvPlotGroup::isKnownConnected(const CvPlot* pHead, bool bForMerge)
 {
 #ifdef BRIDGED_PROFILE
-	static BridgedProfileSample aSamples[6] = {
+	// bForMerge: asked when two groups are joined (isMergeKnown()); nothing is flooded then
+	static BridgedProfileSample aaSamples[2][6] = { {
 		{ "plot group check: not known, flooded" }, { "plot group check: first plot changed, flooded" }, { "plot group check: nothing changed" },
 		{ "plot group check: changes checked nearby" }, { "plot group check: nearby check failed, flooded; calls = changed plots" },
-		{ "plot group check: plots to reach nearby" } };
-#define PLOT_GROUP_CHECK_ROW(i, n) bridgedProfileAdd(&aSamples[i], 0, n)
+		{ "plot group check: plots to reach nearby" } }, {
+		{ "plot group joined, check: not known" }, { "plot group joined, check: first plot changed" }, { "plot group joined, check: nothing changed" },
+		{ "plot group joined, check: changes checked nearby" }, { "plot group joined, check: nearby check failed; calls = changed plots" },
+		{ "plot group joined, check: plots to reach nearby" } } };
+#define PLOT_GROUP_CHECK_ROW(i, n) bridgedProfileAdd(&aaSamples[bForMerge ? 1 : 0][i], 0, n)
 #else
 #define PLOT_GROUP_CHECK_ROW(i, n)
 #endif
@@ -357,9 +439,12 @@ bool CvPlotGroup::isKnownConnected(const CvPlot* pHead)
 	{
 		PLOT_GROUP_CHECK_ROW(0, 1);
 #ifdef BRIDGED_PROFILE
+		if (!bForMerge)
+		{
 		static BridgedProfileSample aWhy[4] = { { "plot group not known: never flooded or forgotten; calls = plots" }, { "plot group not known: a player changed team; calls = plots" },
 			{ "plot group not known: its team's relations or trade changed; calls = plots" }, { "plot group not known: off switch; calls = plots" } };
 		bridgedProfileAdd(&aWhy[plotGroupFloodAlways() ? 3 : ((m_iKnownEpoch == -1) ? 0 : ((m_iKnownEpoch != s_iConnectionEpoch) ? 1 : 2))], 0, getLengthPlots());
+		}
 #endif
 		return false;
 	}
@@ -506,6 +591,18 @@ void CvPlotGroup::init(int iID, PlayerTypes eOwner, CvPlot* pPlot)
 	//--------------------------------
 	// Init other game data
 	addPlot(pPlot);
+
+	// a group of one plot is connected: see isKnownConnected()
+	if (!plotGroupMergeForgets())
+	{
+		const TeamTypes eTeam = GET_PLAYER(eOwner).getTeam();
+
+		m_iKnownEpoch = s_iConnectionEpoch;
+		m_iKnownTeamEpoch = s_aiTeamConnectionEpoch[eTeam];
+		m_iKnownHead = plotIndex(pPlot);
+		m_aiChangedPlots.clear();
+		m_bKnownTwoWay = pPlot->isRevealed(eTeam, false);
+	}
 }
 
 
@@ -552,6 +649,12 @@ void CvPlotGroup::addPlot(CvPlot* pPlot)
 
 	insertAtEndPlots(xy);
 
+	// see isMergeKnown()
+	if (m_bKnownTwoWay && !(pPlot->isRevealed(GET_PLAYER(getOwnerINLINE()).getTeam(), false)))
+	{
+		m_bKnownTwoWay = false;
+	}
+
 	pPlot->setPlotGroup(getOwnerINLINE(), this);
 }
 
@@ -595,13 +698,16 @@ void CvPlotGroup::recalculatePlots()
 
 	eOwner = getOwnerINLINE();
 
+	PROBE_LAP_START(kLap)	// the rows "plot group check time: ..."
 	pPlotNode = headPlotsNode();
 
 	if (pPlotNode != NULL)
 	{
 		pPlot = GC.getMapINLINE().plotSorenINLINE(pPlotNode->m_data.iX, pPlotNode->m_data.iY);
 
-		if (isKnownConnected(pPlot))
+		const bool bKnownConnected = isKnownConnected(pPlot);
+		PROBE_LAP(kLap, "plot group check time: what is known, and the check near changes")
+		if (bKnownConnected)
 		{
 #ifdef BRIDGED_PROFILE
 			static int iFloodVerify = -1;
@@ -619,6 +725,7 @@ void CvPlotGroup::recalculatePlots()
 		}
 
 		iCount = countConnectedPlots(pPlot, eOwner);	// see above
+		PROBE_LAP(kLap, "plot group check time: floods")
 
 #ifdef BRIDGED_PROFILE
 		static BridgedProfileSample aSamples[3] = {
@@ -647,6 +754,18 @@ void CvPlotGroup::recalculatePlots()
 			m_iKnownTeamEpoch = s_aiTeamConnectionEpoch[GET_PLAYER(eOwner).getTeam()];
 			m_iKnownHead = plotIndex(pPlot);
 			m_aiChangedPlots.clear();
+
+			// the flood's queue holds every plot of the group: see isMergeKnown()
+			m_bKnownTwoWay = true;
+			const TeamTypes eKnownTeam = GET_PLAYER(eOwner).getTeam();
+			for (size_t iPlot = 0; iPlot < s_apFloodQueue.size(); iPlot++)
+			{
+				if (!(s_apFloodQueue[iPlot]->isRevealed(eKnownTeam, false)))
+				{
+					m_bKnownTwoWay = false;
+					break;
+				}
+			}
 			return;
 		}
 	}
@@ -670,6 +789,7 @@ void CvPlotGroup::recalculatePlots()
 
 		pPlotNode = deletePlotsNode(pPlotNode); // will delete this PlotGroup...
 	}
+	PROBE_LAP(kLap, "plot group check time: a split group's plots taken out")
 
 	pPlotNode = oldPlotGroup.head();
 
@@ -683,6 +803,7 @@ void CvPlotGroup::recalculatePlots()
 
 		pPlotNode = oldPlotGroup.deleteNode(pPlotNode);
 	}
+	PROBE_LAP(kLap, "plot group check time: a split group's plots joined again")
 }
 
 
