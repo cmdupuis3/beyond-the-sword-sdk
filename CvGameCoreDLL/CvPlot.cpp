@@ -4551,14 +4551,108 @@ void CvPlot::setIrrigated(bool bNewValue)
 }
 
 
+//
+// The plots a change of irrigation spreads over: pStart, and from each plot reached the
+// plots next to it that can carry irrigation (isPotentialIrrigation()). Stock asked the
+// exe's path finder for them, with a finder made and destroyed in every call of
+// updateIrrigated(), whether it had anything to search or not. The same plots are found
+// here by a flood, with a stamp per plot and a vector as the queue. What is then done to
+// them does not change which plots can carry irrigation, so finding them all first and
+// going through them afterwards comes to the same.
+//
+// IRRIGATION_VERIFY: a global define for profile builds. Set, the exe's finder is asked
+// as well and the floods that reach other plots are counted.
+//
+namespace
+{
+	std::vector<int> s_aiIrrigationStamp;
+	int s_iIrrigationStamp = 0;
+
+#ifdef BRIDGED_PROFILE
+	std::vector<int> s_aiIrrigationVerify;
+
+	int irrigationVerifyNote(FAStarNode*, FAStarNode* node, int data, const void*, FAStar*)
+	{
+		if (data == ASNL_ADDCLOSED)
+		{
+			s_aiIrrigationVerify.push_back(GC.getMapINLINE().plotNumINLINE(node->m_iX, node->m_iY));
+		}
+		return 1;
+	}
+#endif
+
+	void irrigationFlood(CvPlot* pStart, std::vector<CvPlot*>& apPlots)
+	{
+		CvMap& kMap = GC.getMapINLINE();
+
+		if (((int)s_aiIrrigationStamp.size() != kMap.numPlotsINLINE()) || (s_iIrrigationStamp == MAX_INT))
+		{
+			s_aiIrrigationStamp.assign(kMap.numPlotsINLINE(), 0);
+			s_iIrrigationStamp = 0;
+		}
+		const int iStamp = ++s_iIrrigationStamp;
+
+		apPlots.clear();
+		apPlots.push_back(pStart);
+		s_aiIrrigationStamp[kMap.plotNumINLINE(pStart->getX_INLINE(), pStart->getY_INLINE())] = iStamp;
+
+		for (size_t iNext = 0; iNext < apPlots.size(); iNext++)
+		{
+			const CvPlot* pPlot = apPlots[iNext];
+
+			for (int iI = 0; iI < NUM_DIRECTION_TYPES; ++iI)
+			{
+				CvPlot* pAdjacentPlot = plotDirection(pPlot->getX_INLINE(), pPlot->getY_INLINE(), ((DirectionTypes)iI));
+
+				if (pAdjacentPlot != NULL)
+				{
+					int& iPlotStamp = s_aiIrrigationStamp[kMap.plotNumINLINE(pAdjacentPlot->getX_INLINE(), pAdjacentPlot->getY_INLINE())];
+
+					if ((iPlotStamp != iStamp) && pAdjacentPlot->isPotentialIrrigation())
+					{
+						iPlotStamp = iStamp;
+						apPlots.push_back(pAdjacentPlot);
+					}
+				}
+			}
+		}
+
+#ifdef BRIDGED_PROFILE
+		static BridgedProfileSample kFloods = { "irrigation flood; calls = plots reached" };
+		bridgedProfileAdd(&kFloods, 0, (unsigned int)apPlots.size());
+
+		static int iVerify = -1;
+		if (iVerify == -1)
+		{
+			iVerify = ((GC.getDefineINT("IRRIGATION_VERIFY") != 0) ? 1 : 0);
+		}
+		if (iVerify != 0)
+		{
+			static BridgedProfileSample aVerify[2] = { { "irrigation flood verify: the exe's finder reaches the same plots" }, { "irrigation flood verify: THE EXE'S FINDER REACHES OTHER PLOTS" } };
+			s_aiIrrigationVerify.clear();
+			FAStar* pVerifyFinder = gDLL->getFAStarIFace()->create();
+			gDLL->getFAStarIFace()->Initialize(pVerifyFinder, kMap.getGridWidthINLINE(), kMap.getGridHeightINLINE(), kMap.isWrapXINLINE(), kMap.isWrapYINLINE(), NULL, NULL, NULL, potentialIrrigation, NULL, irrigationVerifyNote, NULL);
+			gDLL->getFAStarIFace()->GeneratePath(pVerifyFinder, pStart->getX_INLINE(), pStart->getY_INLINE(), -1, -1);
+			gDLL->getFAStarIFace()->destroy(pVerifyFinder);
+
+			std::vector<int> aiFlood;
+			for (size_t iPlot = 0; iPlot < apPlots.size(); iPlot++)
+			{
+				aiFlood.push_back(kMap.plotNumINLINE(apPlots[iPlot]->getX_INLINE(), apPlots[iPlot]->getY_INLINE()));
+			}
+			std::sort(aiFlood.begin(), aiFlood.end());
+			std::sort(s_aiIrrigationVerify.begin(), s_aiIrrigationVerify.end());
+			bridgedProfileAdd(&aVerify[(aiFlood == s_aiIrrigationVerify) ? 0 : 1], 0);
+		}
+#endif
+	}
+}
+
 void CvPlot::updateIrrigated()
 {
 	PROFILE("CvPlot::updateIrrigated()");
 
 	CvPlot* pLoopPlot;
-	FAStar* pIrrigatedFinder;
-	bool bFoundFreshWater;
-	bool bIrrigated;
 	int iI;
 
 	if (area() == NULL)
@@ -4571,7 +4665,7 @@ void CvPlot::updateIrrigated()
 		return;
 	}
 
-	pIrrigatedFinder = gDLL->getFAStarIFace()->create();
+	std::vector<CvPlot*> apPlots;
 
 	if (isIrrigated())
 	{
@@ -4585,15 +4679,25 @@ void CvPlot::updateIrrigated()
 
 				if (pLoopPlot != NULL)
 				{
-					bFoundFreshWater = false;
-					gDLL->getFAStarIFace()->Initialize(pIrrigatedFinder, GC.getMapINLINE().getGridWidthINLINE(), GC.getMapINLINE().getGridHeightINLINE(), GC.getMapINLINE().isWrapXINLINE(), GC.getMapINLINE().isWrapYINLINE(), NULL, NULL, NULL, potentialIrrigation, NULL, checkFreshWater, &bFoundFreshWater);
-					gDLL->getFAStarIFace()->GeneratePath(pIrrigatedFinder, pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE(), -1, -1);
+					// irrigation stays where it still reaches fresh water
+					irrigationFlood(pLoopPlot, apPlots);
+
+					bool bFoundFreshWater = false;
+					for (size_t iPlot = 0; iPlot < apPlots.size(); iPlot++)
+					{
+						if (apPlots[iPlot]->isFreshWater())
+						{
+							bFoundFreshWater = true;
+							break;
+						}
+					}
 
 					if (!bFoundFreshWater)
 					{
-						bIrrigated = false;
-						gDLL->getFAStarIFace()->Initialize(pIrrigatedFinder, GC.getMapINLINE().getGridWidthINLINE(), GC.getMapINLINE().getGridHeightINLINE(), GC.getMapINLINE().isWrapXINLINE(), GC.getMapINLINE().isWrapYINLINE(), NULL, NULL, NULL, potentialIrrigation, NULL, changeIrrigated, &bIrrigated);
-						gDLL->getFAStarIFace()->GeneratePath(pIrrigatedFinder, pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE(), -1, -1);
+						for (size_t iPlot = 0; iPlot < apPlots.size(); iPlot++)
+						{
+							apPlots[iPlot]->setIrrigated(false);
+						}
 					}
 				}
 			}
@@ -4603,13 +4707,14 @@ void CvPlot::updateIrrigated()
 	{
 		if (isPotentialIrrigation() && isIrrigationAvailable(true))
 		{
-			bIrrigated = true;
-			gDLL->getFAStarIFace()->Initialize(pIrrigatedFinder, GC.getMapINLINE().getGridWidthINLINE(), GC.getMapINLINE().getGridHeightINLINE(), GC.getMapINLINE().isWrapXINLINE(), GC.getMapINLINE().isWrapYINLINE(), NULL, NULL, NULL, potentialIrrigation, NULL, changeIrrigated, &bIrrigated);
-			gDLL->getFAStarIFace()->GeneratePath(pIrrigatedFinder, getX_INLINE(), getY_INLINE(), -1, -1);
+			irrigationFlood(this, apPlots);
+
+			for (size_t iPlot = 0; iPlot < apPlots.size(); iPlot++)
+			{
+				apPlots[iPlot]->setIrrigated(true);
+			}
 		}
 	}
-
-	gDLL->getFAStarIFace()->destroy(pIrrigatedFinder);
 }
 
 
