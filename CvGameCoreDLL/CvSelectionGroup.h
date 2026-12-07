@@ -116,7 +116,7 @@ public:
 	int getMissionTimer() const;
 	void setMissionTimer(int iNewValue);
 	void changeMissionTimer(int iChange);
-	void updateMissionTimer(int iSteps = 0);
+	bool updateMissionTimer(int iSteps = 0);
 
 	bool isForceUpdate();
 	void setForceUpdate(bool bNewValue);

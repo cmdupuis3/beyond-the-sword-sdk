@@ -1926,13 +1926,15 @@ void CvSelectionGroup::continueMission(int iSteps)
 
 	if ((getNumUnits() > 0) && (headMissionQueueNode() != NULL))
 	{
+		bool bNotWaited = false;	// a human's move, left without its timer: see CvGame::isHumanMovesWaited()
+
 		if (bAction)
 		{
 			if (bDone || !canAllMove())
 			{
 				if (plot()->isVisibleToWatchingHuman())
 				{
-					updateMissionTimer(iSteps);
+					bNotWaited = updateMissionTimer(iSteps);
 
 					if (showMoves())
 					{
@@ -1979,7 +1981,14 @@ void CvSelectionGroup::continueMission(int iSteps)
 			}
 			else if (!isBusy())
 			{
-				if (getOwnerINLINE() == GC.getGameINLINE().getActivePlayer())
+				if (bNotWaited && (getActivityType() == ACTIVITY_MISSION))
+				{
+					// When the timer has run out stock comes here again (updateMission()): the units
+					// that still have moves may attack the plot the group has come next to. Without
+					// the timer that is now.
+					continueMission();
+				}
+				else if (getOwnerINLINE() == GC.getGameINLINE().getActivePlayer())
 				{
 					if (IsSelected())
 					{
@@ -3788,11 +3797,13 @@ void CvSelectionGroup::changeMissionTimer(int iChange)
 }
 
 
-void CvSelectionGroup::updateMissionTimer(int iSteps)
+// Returns true if a human's move was left without the timer stock gives it...
+bool CvSelectionGroup::updateMissionTimer(int iSteps)
 {
 	CvUnit* pTargetUnit;
 	CvPlot* pTargetPlot;
 	int iTime;
+	bool bNotWaited = false;
 
 	if (!isHuman() && !showMoves())
 	{
@@ -3831,6 +3842,13 @@ void CvSelectionGroup::updateMissionTimer(int iSteps)
 			{
 				iTime = std::min(iTime, 2);
 			}
+
+			// a move a human ordered is played without the group waiting for it: see CvGame::isHumanMovesWaited()
+			if (isHuman() && !isAutomated() && !GC.getGameINLINE().isHumanMovesWaited())
+			{
+				bNotWaited = (iTime > 0);
+				iTime = 0;
+			}
 		}
 
 		if (isHuman() && (isAutomated() || (GET_PLAYER((GC.getGameINLINE().isNetworkMultiPlayer()) ? getOwnerINLINE() : GC.getGameINLINE().getActivePlayer()).isOption(PLAYEROPTION_QUICK_MOVES))))
@@ -3844,6 +3862,8 @@ void CvSelectionGroup::updateMissionTimer(int iSteps)
 	}
 
 	setMissionTimer(iTime);
+
+	return bNotWaited;
 }
 
 

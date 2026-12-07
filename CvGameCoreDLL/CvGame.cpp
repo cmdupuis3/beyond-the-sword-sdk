@@ -2362,6 +2362,35 @@ bool CvGame::isAIAttacksShown() const
 	return ((iHidden == 0) || isAITurnsShown());
 }
 
+//
+// A human's unit that is told to move is not waited for. Stock starts a timer on the group when
+// the move is one the human sees (CvSelectionGroup::updateMissionTimer(): four passes and one
+// for each plot walked, a second and more), and until it has run out the group is busy: an order
+// to it is refused and the action buttons are off, and the exe, which asks isBusy() and
+// hasBusyUnit() itself, takes no click on another unit. So the player sits through every walk.
+// Now a move the human ordered starts no timer. The walk is played as before: the exe has been
+// given it, as it is given the walk of an AI unit the human sees, which stock never timed. The
+// group is done with its move at once, and the next order, to it or to another unit, can be given
+// while the walk is played. A move under way from an earlier turn goes the same way. The game is
+// the same: the timer only put off the end of a move that was already made. Only moves: the
+// other missions keep their timers (many end with the unit gone, which must not happen before it
+// has been shown), and a fight is played as before. An automated unit keeps its one pass: it
+// decides again when the timer ends, and without it would do so before the automated units after
+// it have moved. Single-player games only; MOVES_STOCK_WAIT=1 or STOCK_TURN_SLICES waits as
+// stock does.
+//
+bool CvGame::isHumanMovesWaited() const
+{
+	static int iWaited = -1;
+
+	if (iWaited == -1)
+	{
+		iWaited = (((GC.getDefineINT("MOVES_STOCK_WAIT") != 0) || (GC.getDefineINT("STOCK_TURN_SLICES") != 0)) ? 1 : 0);
+	}
+
+	return ((iWaited != 0) || isGameMultiPlayer());
+}
+
 
 //
 // A game that plays by itself has nobody to draw for. That is so while the autoplay counter runs
