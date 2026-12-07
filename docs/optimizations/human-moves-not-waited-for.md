@@ -7,7 +7,7 @@
 | Scales with map size | not measured |
 | Scales with game era | not measured |
 | Value | low |
-| Commits | |
+| Commits | `56bf80a` |
 
 ## What it does
 Stock starts a timer on a human's group when it makes a move the human sees: four passes of
