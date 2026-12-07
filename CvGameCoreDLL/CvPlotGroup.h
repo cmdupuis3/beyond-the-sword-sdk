@@ -47,6 +47,8 @@ public:
 	static void notePlotJoinAround(const CvPlot* pPlot, int iRange, TeamTypes eTeam = NO_TEAM);
 	static int connectionEpoch() { return s_iConnectionEpoch; }
 	static int teamConnectionEpoch(TeamTypes eTeam) { return s_aiTeamConnectionEpoch[eTeam]; }
+	// CvPlayer::updatePlotGroups() is checking this player's groups and visits the plots noted next: see rebuildMissedPlots()
+	static void setJoinPassPlayer(PlayerTypes ePlayer) { s_eJoinPassPlayer = ePlayer; }
 
 	int getID() const;
 	void setID(int iID);
@@ -83,6 +85,8 @@ protected:
 	CLinkList<XYCoords> m_plots;
 
 	bool isKnownConnected(const CvPlot* pHead, bool bForMerge = false);
+	void rebuildPlots();						// a split group: every plot is taken out and joins a group again
+	bool rebuildMissedPlots(CvPlot* pHead, int iReached);		// the same for the plots the flood missed only: see CvPlotGroup.cpp
 	void noteChangedPlot(int iPlotIndex);
 	static void noteChangedInGroups(const CvPlot* pPlot);
 	int m_iKnownEpoch;						// s_iConnectionEpoch when last found connected; -1 if not known
@@ -92,6 +96,7 @@ protected:
 	bool m_bKnownTwoWay;					// while known: every plot of the group is revealed to the owner's team
 	static int s_iConnectionEpoch;
 	static int s_aiTeamConnectionEpoch[MAX_TEAMS];
+	static PlayerTypes s_eJoinPassPlayer;
 	bool isKnown() const;
 };
 

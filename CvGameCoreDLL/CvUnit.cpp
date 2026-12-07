@@ -474,6 +474,7 @@ void CvUnit::convert(CvUnit* pUnit)
 
 void CvUnit::kill(bool bDelay, PlayerTypes ePlayer)
 {
+	PLOT_GROUP_CAUSE("unit killed")
 	SHADOW_EFFECT(SHADOW_UNIT);	// see CvShadow.h
 	PROFILE_FUNC();
 	
@@ -4706,6 +4707,7 @@ bool CvUnit::plunder()
 
 void CvUnit::updatePlunder(int iChange, bool bUpdatePlotGroups)
 {
+	PLOT_GROUP_CAUSE("blockade")
 	int iBlockadeRange = GC.getDefineINT("SHIP_BLOCKADE_RANGE");
 
 	bool bOldTradeNet;

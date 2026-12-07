@@ -146,6 +146,7 @@ CvCity::~CvCity()
 
 void CvCity::init(int iID, PlayerTypes eOwner, int iX, int iY, bool bBumpUnits, bool bUpdatePlotGroups)
 {
+	PLOT_GROUP_CAUSE("city founded")
 	CvPlot* pAdjacentPlot;
 	CvPlot* pPlot;
 	BuildingTypes eLoopBuilding;
@@ -690,6 +691,7 @@ void CvCity::setupGraphical()
 
 void CvCity::kill(bool bUpdatePlotGroups)
 {
+	PLOT_GROUP_CAUSE("city killed")
 	CvPlot* pPlot;
 	CvPlot* pAdjacentPlot;
 	CvPlot* pLoopPlot;
@@ -3689,6 +3691,26 @@ int CvCity::getBonusYieldRateModifier(YieldTypes eIndex, BonusTypes eBonus) cons
 #endif
 
 	return iModifier;
+}
+
+
+// What a rebuild of the city's plot group does to a city that ends in the group it was in:
+// every resource the group gives it is taken away and given back. See
+// CvPlotGroup::rebuildMissedPlots().
+void CvCity::cyclePlotGroupBonuses()
+{
+	const int iNumBonuses = GC.getNumBonusInfos();
+	std::vector<int> aiNumBonuses(m_paiNumBonuses, m_paiNumBonuses + iNumBonuses);
+	int iI;
+
+	for (iI = 0; iI < iNumBonuses; iI++)
+	{
+		changeNumBonuses(((BonusTypes)iI), -(aiNumBonuses[iI]));
+	}
+	for (iI = 0; iI < iNumBonuses; iI++)
+	{
+		changeNumBonuses(((BonusTypes)iI), aiNumBonuses[iI]);
+	}
 }
 
 
@@ -7594,6 +7616,7 @@ int CvCity::getCultureThreshold(CultureLevelTypes eLevel)
 
 void CvCity::setCultureLevel(CultureLevelTypes eNewValue, bool bUpdatePlotGroups)
 {
+	PLOT_GROUP_CAUSE("culture level")
 	CvPlot* pLoopPlot;
 	CvWString szBuffer;
 	CultureLevelTypes eOldValue;
@@ -11528,6 +11551,7 @@ void CvCity::doCulture()
 
 void CvCity::doPlotCulture(bool bUpdate, PlayerTypes ePlayer, int iCultureRate)
 {
+	PLOT_GROUP_CAUSE("city plot culture")
 	CvPlot* pLoopPlot;
 	int iDX, iDY;
 	int iCultureRange;

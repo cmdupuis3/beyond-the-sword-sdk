@@ -49,6 +49,7 @@ bool CvDllPythonEvents::postEvent(CyArgsList& eventData)
 		szEvent = PyString_AsString(pFirst);
 	}
 	BridgedProfileManual eventTime(bridgedProfilePythonSample("python event: ", "", szEvent));
+	BridgedPythonDepth kPythonDepth;
 #endif
 
 	bool bOK = gDLL->getPythonIFace()->callFunction(PYEventModule, "onEvent", pArgs, &lResult);

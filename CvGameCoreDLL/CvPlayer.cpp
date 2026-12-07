@@ -1277,6 +1277,7 @@ CvCity* CvPlayer::initCity(int iX, int iY, bool bBumpUnits, bool bUpdatePlotGrou
 
 void CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bTrade, bool bUpdatePlotGroups)
 {
+	PLOT_GROUP_CAUSE("city acquired")
 	CLLNode<IDInfo>* pUnitNode;
 	CvCity* pNewCity;
 	CvUnit* pLoopUnit;
@@ -1803,6 +1804,7 @@ void CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bTrade, bool b
 
 void CvPlayer::killCities()
 {
+	PLOT_GROUP_CAUSE("cities killed")
 	CvCity* pLoopCity;
 	int iLoop;
 
@@ -2716,6 +2718,14 @@ static bool plotGroupJoinAlways()
 	return (iAlways != 0);
 }
 
+// Whether the next updatePlotGroups() visits the plot: it is noted, or every plot is visited.
+bool CvPlayer::isPlotGroupJoinNoted(int iPlot) const
+{
+	return (plotGroupJoinAlways() || ((int)m_abPlotGroupJoin.size() != GC.getMapINLINE().numPlotsINLINE()) ||
+		(m_iPlotGroupJoinEpoch != CvPlotGroup::connectionEpoch()) || (m_iPlotGroupJoinTeamEpoch != CvPlotGroup::teamConnectionEpoch(getTeam())) ||
+		(m_abPlotGroupJoin[iPlot] != 0));
+}
+
 void CvPlayer::notePlotGroupJoin(const int* aiPlots, int iNumPlots)
 {
 	const int iSize = (int)m_abPlotGroupJoin.size();	// 0 before the first visit of every plot
@@ -2731,6 +2741,7 @@ void CvPlayer::notePlotGroupJoin(const int* aiPlots, int iNumPlots)
 
 void CvPlayer::updatePlotGroups()
 {
+	PLOT_GROUP_CAUSE("player update")
 	PROFILE_FUNC();
 
 	CvPlotGroup* pLoopPlotGroup;
@@ -2744,10 +2755,12 @@ void CvPlayer::updatePlotGroups()
 
 	{
 		PROFILE("CvPlayer::updatePlotGroups: each group checked");
+		CvPlotGroup::setJoinPassPlayer(getID());	// the plots noted are visited below
 		for(pLoopPlotGroup = firstPlotGroup(&iLoop); pLoopPlotGroup != NULL; pLoopPlotGroup = nextPlotGroup(&iLoop))
 		{
 			pLoopPlotGroup->recalculatePlots();
 		}
+		CvPlotGroup::setJoinPassPlayer(NO_PLAYER);
 	}
 
 	{
@@ -9746,6 +9759,7 @@ bool CvPlayer::isEverAlive() const
 
 void CvPlayer::setAlive(bool bNewValue)
 {
+	PLOT_GROUP_CAUSE("player alive")
 	CvWString szBuffer;
 	int iI;
 

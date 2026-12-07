@@ -2811,6 +2811,7 @@ void CvGame::updateScore(bool bForce)
 
 void CvGame::updatePlotGroups()
 {
+	PLOT_GROUP_CAUSE("game update")
 	PROFILE_FUNC();
 
 	int iI;

@@ -98,6 +98,7 @@ public:
 	void verifyCivics();
 
 	void updatePlotGroups();
+	bool isPlotGroupJoinNoted(int iPlot) const;					// the next updatePlotGroups() visits the plot
 	void notePlotGroupJoin(const int* aiPlots, int iNumPlots);	// a visit of updatePlotGroups() to these plots may do something
 	void clearPlotGroupJoin(int iPlot)							// the plot has just been visited
 	{

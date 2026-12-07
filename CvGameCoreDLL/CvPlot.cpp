@@ -489,6 +489,7 @@ void CvPlot::doImprovementUpgrade()
 
 void CvPlot::updateCulture(bool bBumpUnits, bool bUpdatePlotGroups)
 {
+	PLOT_GROUP_CAUSE("culture")
 	if (!isCity())
 	{
 		setOwner(calculateCulturalOwner(), bBumpUnits, bUpdatePlotGroups);
@@ -1217,6 +1218,63 @@ void CvPlot::updatePlotGroupBonus(bool bAdd)
 					if ((pPlotGroup != NULL) && isBonusNetwork(getTeam()))
 					{
 						pPlotGroup->changeNumBonuses(eNonObsoleteBonus, ((bAdd) ? 1 : -1));
+					}
+				}
+			}
+		}
+	}
+}
+
+
+// What updatePlotGroupBonus(true) adds to the plot's group now, added to paiBonuses: the same
+// tests, in the same order. For CvPlotGroup::rebuildMissedPlots(); keep the two alike.
+void CvPlot::addPlotGroupBonuses(int* paiBonuses) const
+{
+	CvCity* pPlotCity;
+	BonusTypes eNonObsoleteBonus;
+	int iI;
+
+	if (!isOwned())
+	{
+		return;
+	}
+
+	if (getPlotGroup(getOwnerINLINE()) != NULL)
+	{
+		pPlotCity = getPlotCity();
+
+		if (pPlotCity != NULL)
+		{
+			for (iI = 0; iI < GC.getNumBonusInfos(); ++iI)
+			{
+				if (!GET_TEAM(getTeam()).isBonusObsolete((BonusTypes)iI))
+				{
+					paiBonuses[iI] += pPlotCity->getFreeBonus((BonusTypes)iI);
+				}
+			}
+
+			if (pPlotCity->isCapital())
+			{
+				for (iI = 0; iI < GC.getNumBonusInfos(); ++iI)
+				{
+					paiBonuses[iI] -= GET_PLAYER(getOwnerINLINE()).getBonusExport((BonusTypes)iI);
+					paiBonuses[iI] += GET_PLAYER(getOwnerINLINE()).getBonusImport((BonusTypes)iI);
+				}
+			}
+		}
+
+		eNonObsoleteBonus = getNonObsoleteBonusType(getTeam());
+
+		if (eNonObsoleteBonus != NO_BONUS)
+		{
+			if (GET_TEAM(getTeam()).isHasTech((TechTypes)(GC.getBonusInfo(eNonObsoleteBonus).getTechCityTrade())))
+			{
+				if (isCity(true, getTeam()) ||
+					((getImprovementType() != NO_IMPROVEMENT) && GC.getImprovementInfo(getImprovementType()).isImprovementBonusTrade(eNonObsoleteBonus)))
+				{
+					if (isBonusNetwork(getTeam()))
+					{
+						paiBonuses[eNonObsoleteBonus]++;
 					}
 				}
 			}
@@ -4851,6 +4909,7 @@ PlayerTypes CvPlot::getOwner() const
 
 void CvPlot::setOwner(PlayerTypes eNewValue, bool bCheckUnits, bool bUpdatePlotGroup)
 {
+	PLOT_GROUP_CAUSE("owner")
 	PROFILE_FUNC();
 
 	CLLNode<IDInfo>* pUnitNode;
@@ -5129,6 +5188,7 @@ bool CvPlot::isPeak() const
 
 void CvPlot::setPlotType(PlotTypes eNewValue, bool bRecalculate, bool bRebuildGraphics)
 {
+	PLOT_GROUP_CAUSE("plot type")
 	CvArea* pNewArea;
 	CvArea* pCurrArea;
 	CvArea* pLastArea;
@@ -5387,6 +5447,7 @@ TerrainTypes CvPlot::getTerrainType() const
 
 void CvPlot::setTerrainType(TerrainTypes eNewValue, bool bRecalculate, bool bRebuildGraphics)
 {
+	PLOT_GROUP_CAUSE("terrain")
 	bool bUpdateSight;
 
 	if (getTerrainType() != eNewValue)
@@ -5450,6 +5511,7 @@ FeatureTypes CvPlot::getFeatureType() const
 
 void CvPlot::setFeatureType(FeatureTypes eNewValue, int iVariety)
 {
+	PLOT_GROUP_CAUSE("feature")
 	CvCity* pLoopCity;
 	CvPlot* pLoopPlot;
 	FeatureTypes eOldFeature;
@@ -5685,6 +5747,7 @@ ImprovementTypes CvPlot::getImprovementType() const
 
 void CvPlot::setImprovementType(ImprovementTypes eNewValue)
 {
+	PLOT_GROUP_CAUSE("improvement")
 	int iI;
 	ImprovementTypes eOldImprovement = getImprovementType();
 
@@ -5815,6 +5878,7 @@ RouteTypes CvPlot::getRouteType() const
 
 void CvPlot::setRouteType(RouteTypes eNewValue, bool bUpdatePlotGroups)
 {
+	PLOT_GROUP_CAUSE("route")
 	bool bOldRoute;
 	int iI;
 
@@ -6980,6 +7044,7 @@ int CvPlot::calculateTeamCulturePercent(TeamTypes eIndex) const
 
 void CvPlot::setCulture(PlayerTypes eIndex, int iNewValue, bool bUpdate, bool bUpdatePlotGroups)
 {
+	PLOT_GROUP_CAUSE("culture set")
 	PROFILE_FUNC();
 
 	CvCity* pCity;
@@ -7672,6 +7737,7 @@ int CvPlot::getBlockadedCount(TeamTypes eTeam) const
 
 void CvPlot::changeBlockadedCount(TeamTypes eTeam, int iChange)
 {
+	PLOT_GROUP_CAUSE("blockade")
 	FAssertMsg(eTeam >= 0, "eTeam is expected to be non-negative (invalid Index)");
 	FAssertMsg(eTeam < MAX_TEAMS, "eTeam is expected to be within maximum bounds (invalid Index)");
 
@@ -8011,6 +8077,7 @@ bool CvPlot::isRevealed(TeamTypes eTeam, bool bDebug) const
 
 void CvPlot::setRevealed(TeamTypes eTeam, bool bNewValue, bool bTerrainOnly, TeamTypes eFromTeam, bool bUpdatePlotGroup)
 {
+	PLOT_GROUP_CAUSE("revealed")
 	CvCity* pCity;
 	int iI;
 
@@ -9219,6 +9286,7 @@ void CvPlot::doFeature()
 
 void CvPlot::doCulture()
 {
+	PLOT_GROUP_CAUSE("turn, plot culture")
 	PROFILE("CvPlot::doCulture()")
 
 	CLLNode<IDInfo>* pUnitNode;

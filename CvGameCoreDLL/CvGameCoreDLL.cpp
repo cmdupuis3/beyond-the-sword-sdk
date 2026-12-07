@@ -260,6 +260,9 @@ void bridgedProfileRegister(BridgedProfileSample* pSample)
 	g_pBridgedProfileHead = pSample;
 }
 
+const char* g_szPlotGroupCause = NULL;	// see PLOT_GROUP_CAUSE
+int g_iBridgedPythonDepth = 0;
+
 BridgedProfileSample* bridgedProfilePythonSample(const char* szKind, const char* szModule, const char* szName)
 {
 	// The rows are found by their name, not by the address of szName: most callers pass a

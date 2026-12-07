@@ -179,6 +179,16 @@ private:
 	unsigned long long m_uiStart;
 };
 
+// Above 0 while Python is being run for the DLL: see PLOT_GROUP_CAUSE.
+extern int g_iBridgedPythonDepth;
+
+class BridgedPythonDepth
+{
+public:
+	BridgedPythonDepth() { g_iBridgedPythonDepth++; }
+	~BridgedPythonDepth() { g_iBridgedPythonDepth--; }
+};
+
 // The row for a Python function the DLL calls, made the first time it is asked for. Its
 // name is szKind, then the module without "Cv" and "Interface", then the function:
 // "python: Game.doGrowth" for CvGameInterface.doGrowth(). With an empty module it is szKind
@@ -203,6 +213,7 @@ private:
 	const char* m_szModule;
 	BridgedProfileSample* m_pSample;
 	unsigned long long m_uiStart;
+	BridgedPythonDepth m_kDepth;
 };
 
 class BridgedProfileScope
@@ -223,6 +234,34 @@ private:
 	BridgedProfileSample* m_pParent;
 	unsigned long long m_uiStart;
 };
+
+// What a split plot group is put down to in the rows "pg split ...": the outermost
+// PLOT_GROUP_CAUSE open when CvPlotGroup::recalculatePlots() finds the group split, and
+// whether Python was being run (an event or a function the DLL called).
+extern const char* g_szPlotGroupCause;
+
+class PlotGroupCause
+{
+public:
+	PlotGroupCause(const char* szCause) : m_bSet(g_szPlotGroupCause == NULL)
+	{
+		if (m_bSet)
+		{
+			g_szPlotGroupCause = szCause;
+		}
+	}
+	~PlotGroupCause()
+	{
+		if (m_bSet)
+		{
+			g_szPlotGroupCause = NULL;
+		}
+	}
+
+private:
+	bool m_bSet;
+};
+#define PLOT_GROUP_CAUSE(name) PlotGroupCause kPlotGroupCause(name);
 
 #define PROFILE(name)\
 	static BridgedProfileSample sample = { name };\
@@ -267,6 +306,10 @@ private:
 #endif
 
 #endif	// BRIDGED_PROFILE
+
+#ifndef BRIDGED_PROFILE
+#define PLOT_GROUP_CAUSE(name)
+#endif
 
 #ifdef BRIDGED_PGO_TRAIN
 void bridgedPgoTurn(int iGameTurn);	// call once per game turn; writes the raw profile: see CvGameCoreDLL.cpp

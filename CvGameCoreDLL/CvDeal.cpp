@@ -724,6 +724,7 @@ void CvDeal::read(FDataStreamBase* pStream)
 // Returns true if the trade should be saved...
 bool CvDeal::startTrade(TradeData trade, PlayerTypes eFromPlayer, PlayerTypes eToPlayer)
 {
+	PLOT_GROUP_CAUSE("deal")
 	CivicTypes* paeNewCivics;
 	CvCity* pCity;
 	CvPlot* pLoopPlot;

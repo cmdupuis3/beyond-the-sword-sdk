@@ -24,6 +24,7 @@
 #include "CvDLLPythonIFaceBase.h"
 #include "CyArgsList.h"
 #include "FProfiler.h"
+#include "ProbeLap.h"
 
 // Public Functions...
 
@@ -354,6 +355,7 @@ void CvTeam::reset(TeamTypes eID, bool bConstructorCall)
 
 void CvTeam::addTeam(TeamTypes eTeam)
 {
+	PLOT_GROUP_CAUSE("team added")
 	CLLNode<TradeData>* pNode;
 	CvDeal* pLoopDeal;
 	CvPlot* pLoopPlot;
@@ -1104,6 +1106,7 @@ bool CvTeam::canDeclareWar(TeamTypes eTeam) const
 
 void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 {
+	PLOT_GROUP_CAUSE("war")
 	SHADOW_EFFECT(SHADOW_PLAYER);	// see CvShadow.h
 	PROFILE_FUNC();
 
@@ -1130,6 +1133,7 @@ void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 
 	if (!isAtWar(eTeam))
 	{
+		PROBE_LAP_START(kWarLap)	// the rows "war: ..."
 		//FAssertMsg((isHuman() || isMinorCiv() || GET_TEAM(eTeam).isMinorCiv() || isBarbarian() || GET_TEAM(eTeam).isBarbarian() || AI_isSneakAttackReady(eTeam) || (GET_TEAM(eTeam).getAtWarCount(true) > 0) || !(GC.getGameINLINE().isFinalInitialized()) || gDLL->GetWorldBuilderMode() || getVassalCount() > 0  || isAVassal() || GET_TEAM(eTeam).getVassalCount() > 0  || GET_TEAM(eTeam).isAVassal() || getDefensivePactCount() > 0), "Possibly accidental AI war!!!");
 
 		for (pLoopDeal = GC.getGameINLINE().firstDeal(&iLoop); pLoopDeal != NULL; pLoopDeal = GC.getGameINLINE().nextDeal(&iLoop))
@@ -1150,6 +1154,7 @@ void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 		}
 
 		FAssertMsg(eTeam != getID(), "eTeam is not expected to be equal with getID()");
+		PROBE_LAP(kWarLap, "war: deals ended, blockades lifted")
 		setAtWar(eTeam, true);
 		GET_TEAM(eTeam).setAtWar(getID(), true);
 
@@ -1161,6 +1166,7 @@ void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 			}
 		}
 
+		PROBE_LAP(kWarLap, "war: at war set, blockades again")
 		meet(eTeam, false);
 
 		AI_setAtPeaceCounter(eTeam, 0);
@@ -1204,7 +1210,9 @@ void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 			}
 		}
 
+		PROBE_LAP(kWarLap, "war: met, war plans")
 		GC.getMapINLINE().verifyUnitValidPlot();
+		PROBE_LAP(kWarLap, "war: units checked on every plot")
 
 		for (iI = 0; iI < MAX_PLAYERS; iI++)
 		{
@@ -1214,6 +1222,7 @@ void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 			}
 		}
 
+		PROBE_LAP(kWarLap, "war: unit stacks checked")
 		GC.getGameINLINE().AI_makeAssignWorkDirty();
 
 		if ((getID() == GC.getGameINLINE().getActiveTeam()) || (eTeam == GC.getGameINLINE().getActiveTeam()))
@@ -1281,6 +1290,7 @@ void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 			}
 		}
 
+		PROBE_LAP(kWarLap, "war: memory, war weariness")
 		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
@@ -1292,6 +1302,7 @@ void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 			}
 		}
 
+		PROBE_LAP(kWarLap, "war: plot groups")
 		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
@@ -1302,6 +1313,7 @@ void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 				}
 			}
 		}
+		PROBE_LAP(kWarLap, "war: trade routes")
 
 		if (GC.getGameINLINE().isFinalInitialized() && !(gDLL->GetWorldBuilderMode()))
 		{
@@ -1403,7 +1415,9 @@ void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 			}
 		}
 
+		PROBE_LAP(kWarLap, "war: attitudes, messages")
 		CvEventReporter::getInstance().changeWar(true, getID(), eTeam);
+		PROBE_LAP(kWarLap, "war: the event")
 
 		cancelDefensivePacts();
 
@@ -1437,11 +1451,13 @@ void CvTeam::declareWar(TeamTypes eTeam, bool bNewDiplo, WarPlanTypes eWarPlan)
 				}
 			}
 		}
+		PROBE_LAP(kWarLap, "war: pacts and vassals")
 	}
 }
 
 void CvTeam::makePeace(TeamTypes eTeam, bool bBumpUnits)
 {
+	PLOT_GROUP_CAUSE("peace")
 	CvWString szBuffer;
 	int iI;
 
@@ -1450,6 +1466,7 @@ void CvTeam::makePeace(TeamTypes eTeam, bool bBumpUnits)
 
 	if (isAtWar(eTeam))
 	{
+		PROBE_LAP_START(kWarLap)	// the rows "peace: ..."
 		for (iI = 0; iI < MAX_PLAYERS; iI++)
 		{
 			if ((GET_PLAYER((PlayerTypes)iI).getTeam() == getID()) || (GET_PLAYER((PlayerTypes)iI).getTeam() == eTeam))
@@ -1479,11 +1496,13 @@ void CvTeam::makePeace(TeamTypes eTeam, bool bBumpUnits)
 		AI_setWarPlan(eTeam, NO_WARPLAN);
 		GET_TEAM(eTeam).AI_setWarPlan(getID(), NO_WARPLAN);
 
+		PROBE_LAP(kWarLap, "peace: blockades, at war cleared, war plans")
 		if (bBumpUnits)
 		{
 			GC.getMapINLINE().verifyUnitValidPlot();
 		}
 
+		PROBE_LAP(kWarLap, "peace: units checked on every plot")
 		GC.getGameINLINE().AI_makeAssignWorkDirty();
 
 		if ((getID() == GC.getGameINLINE().getActiveTeam()) || (eTeam == GC.getGameINLINE().getActiveTeam()))
@@ -1503,6 +1522,7 @@ void CvTeam::makePeace(TeamTypes eTeam, bool bBumpUnits)
 			}
 		}
 
+		PROBE_LAP(kWarLap, "peace: war weariness")
 		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
@@ -1514,6 +1534,7 @@ void CvTeam::makePeace(TeamTypes eTeam, bool bBumpUnits)
 			}
 		}
 
+		PROBE_LAP(kWarLap, "peace: plot groups")
 		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
@@ -1525,6 +1546,7 @@ void CvTeam::makePeace(TeamTypes eTeam, bool bBumpUnits)
 			}
 		}
 
+		PROBE_LAP(kWarLap, "peace: trade routes")
 		for (iI = nextPlayerSlotInUse(-1, MAX_PLAYERS); iI < MAX_PLAYERS; iI = nextPlayerSlotInUse(iI, MAX_PLAYERS))
 		{
 			if (GET_PLAYER((PlayerTypes)iI).isAlive())
@@ -1550,7 +1572,9 @@ void CvTeam::makePeace(TeamTypes eTeam, bool bBumpUnits)
 		szBuffer = gDLL->getText("TXT_KEY_MISC_SOMEONE_MADE_PEACE", getName().GetCString(), GET_TEAM(eTeam).getName().GetCString());
 		GC.getGameINLINE().addReplayMessage(REPLAY_MESSAGE_MAJOR_EVENT, getLeaderID(), szBuffer, -1, -1, (ColorTypes)GC.getInfoTypeForString("COLOR_HIGHLIGHT_TEXT"));
 
+		PROBE_LAP(kWarLap, "peace: attitudes, messages")
 		CvEventReporter::getInstance().changeWar(false, getID(), eTeam);
+		PROBE_LAP(kWarLap, "peace: the event")
 
 		for (iI = 0; iI < MAX_TEAMS; iI++)
 		{
@@ -1569,6 +1593,7 @@ void CvTeam::makePeace(TeamTypes eTeam, bool bBumpUnits)
 				}
 			}
 		}
+		PROBE_LAP(kWarLap, "peace: vassals")
 
 	}
 }
@@ -3614,6 +3639,7 @@ bool CvTeam::isOpenBorders(TeamTypes eIndex) const
 
 void CvTeam::setOpenBorders(TeamTypes eIndex, bool bNewValue)
 {
+	PLOT_GROUP_CAUSE("open borders")
 	bool bOldFreeTrade;
 	int iI;
 
@@ -3743,6 +3769,7 @@ bool CvTeam::isVassal(TeamTypes eIndex) const
 
 void CvTeam::setVassal(TeamTypes eIndex, bool bNewValue, bool bCapitulated)
 {
+	PLOT_GROUP_CAUSE("vassal")
 	FAssertMsg(eIndex >= 0, "eIndex is expected to be non-negative (invalid Index)");
 	FAssertMsg(eIndex < MAX_TEAMS, "eIndex is expected to be within maximum bounds (invalid Index)");
 	FAssertMsg(!bNewValue || !GET_TEAM(eIndex).isAVassal(), "can't become a vassal of a vassal")
@@ -4579,6 +4606,7 @@ bool CvTeam::isTerrainTrade(TerrainTypes eIndex) const
 
 void CvTeam::changeTerrainTradeCount(TerrainTypes eIndex, int iChange)
 {
+	PLOT_GROUP_CAUSE("terrain trade")
 	int iI;
 
 	FAssertMsg(eIndex >= 0, "eIndex is expected to be non-negative (invalid Index)");
@@ -4618,6 +4646,7 @@ bool CvTeam::isRiverTrade() const
 
 void CvTeam::changeRiverTradeCount(int iChange)
 {
+	PLOT_GROUP_CAUSE("river trade")
 	if (iChange != 0)
 	{
 		CvPlotGroup::connectionsChangedForTeam(getID());	// see CvPlotGroup::isKnownConnected()
