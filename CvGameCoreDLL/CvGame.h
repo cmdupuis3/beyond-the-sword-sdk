@@ -141,6 +141,7 @@ public:
 	bool isHumanTurnEndQuick(PlayerTypes ePlayer) const;	// see CvGame::update()
 	bool isAIAttacksShown() const;
 	bool isHumanMovesWaited() const;
+	bool isHeldOrderSelectionKept() const;
 	bool isAITurnsShown() const;	// see CvGame::update()
 	bool isAutoplayHidden() const;
 	bool isAutoplayShown() const;																// Exposed to Python

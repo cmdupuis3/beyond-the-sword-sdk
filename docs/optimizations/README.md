@@ -71,6 +71,7 @@
 | [City-site scores worked out ahead on several threads](found-values-ahead-in-a-burst.md) | 1 | not measured | late | low |
 | [A human's turn ends without waiting](human-turn-ends-without-waiting.md) | 1 | not measured | not measured | low |
 | [A human's moves are not waited for](human-moves-not-waited-for.md) | 1 | not measured | not measured | low |
+| [An order that waits for the unit's moves passes the selection on](held-order-passes-selection.md) | 1 | not measured | not measured | low |
 | [AI choices draw from streams of their own](ai-random-streams.md) | 2 | not measured | not measured | low |
 | [Idle units at peace keep their decision](idle-units-kept.md) | 2 | flat | not measured | low |
 | [Explorers look for paths from the best plot down](explore-best-first.md) | 2 | flat | not measured | low |

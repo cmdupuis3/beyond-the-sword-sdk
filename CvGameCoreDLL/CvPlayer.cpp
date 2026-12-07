@@ -9983,6 +9983,21 @@ void CvPlayer::setTurnActive(bool bNewValue, bool bDoTurn)
 				{
 					gDLL->getInterfaceIFace()->setCycleSelectionCounter(1);
 				}
+				else if (!GC.getGameINLINE().isHeldOrderSelectionKept())
+				{
+					// the selected unit is under an order of an earlier turn: see CvGame::isHeldOrderSelectionKept()
+					CvUnit* pHeadSelectedUnit = gDLL->getInterfaceIFace()->getHeadSelectedUnit();
+
+					if ((pHeadSelectedUnit != NULL) && (pHeadSelectedUnit->getOwnerINLINE() == getID()))
+					{
+						CvSelectionGroup* pSelectedGroup = pHeadSelectedUnit->getGroup();
+
+						if ((pSelectedGroup->headMissionQueueNode() != NULL) && !pSelectedGroup->isAutomated())
+						{
+							gDLL->getInterfaceIFace()->setCycleSelectionCounter(1);
+						}
+					}
+				}
 
 				gDLL->getInterfaceIFace()->setDirty(SelectionCamera_DIRTY_BIT, true);
 			}
