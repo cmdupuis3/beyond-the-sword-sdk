@@ -723,6 +723,15 @@ void CvSelectionGroup::pushMission(MissionTypes eMission, int iData1, int iData2
 				playActionSound();
 			}
 
+			// the order waits for the group's moves: see CvGame::isHeldOrderSelectionKept()
+			if (!bAppend && !isBusy() && (headMissionQueueNode() != NULL) && (getActivityType() == ACTIVITY_HOLD))
+			{
+				if (GET_PLAYER(getOwnerINLINE()).isTurnActive() && IsSelected() && !GC.getGameINLINE().isHeldOrderSelectionKept())
+				{
+					gDLL->getInterfaceIFace()->changeCycleSelectionCounter(1);
+				}
+			}
+
 			gDLL->getInterfaceIFace()->setHasMovedUnit(true);
 		}
 

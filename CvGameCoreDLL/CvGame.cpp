@@ -2393,6 +2393,35 @@ bool CvGame::isHumanMovesWaited() const
 
 
 //
+// A human who orders a group that cannot all move this turn (go there, build that) has the
+// order kept: the group is put on hold with the order in its queue, and carries it out on a
+// later turn. But stock leaves that group the selected one. An order that is carried out at once
+// passes the selection on to the next unit that wants orders; this one does not, and a new turn
+// starts picking units only when nothing is selected. So the next turn opens with the group
+// selected, with all its moves, standing still: orders in a queue are carried out only once no
+// unit is waiting for orders, or the turn ends. It looks as if the order was lost, and the player
+// gives it again.
+// Now the selection is passed on when such an order is given, as after any other order, and a
+// turn that starts with a unit selected that is under an order of an earlier turn starts picking
+// units too. The group then goes on like any other that is on its way. Only what is selected
+// differs, nothing in the game. An order added to the queue with shift is left as it is (the
+// player is still giving orders), and so is an automated group. HELD_ORDER_KEEPS_SELECTION=1
+// leaves the selection as stock does.
+//
+bool CvGame::isHeldOrderSelectionKept() const
+{
+	static int iKept = -1;
+
+	if (iKept == -1)
+	{
+		iKept = ((GC.getDefineINT("HELD_ORDER_KEEPS_SELECTION") != 0) ? 1 : 0);
+	}
+
+	return (iKept != 0);
+}
+
+
+//
 // A game that plays by itself has nobody to draw for. That is so while the autoplay counter runs
 // (CvGame::setAIAutoPlay(): a mod may use it to play a scenario up to the turn its player starts
 // on, with the map not on show at all) and in a game started with Autorun. Each time update()
