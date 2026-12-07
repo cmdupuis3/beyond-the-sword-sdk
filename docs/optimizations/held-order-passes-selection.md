@@ -7,7 +7,7 @@
 | Scales with map size | not measured |
 | Scales with game era | not measured |
 | Value | low |
-| Commits | |
+| Commits | `df89cb2` |
 
 ## What it does
 A human who orders a group that cannot all move this turn has the order kept: the group is
