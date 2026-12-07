@@ -7,7 +7,7 @@
 | Scales with map size | grows |
 | Scales with game era | late |
 | Value | low (high in The Sword of Islam) |
-| Commits | not committed |
+| Commits | `7be6b4e` |
 
 ## What it does
 When the flood from a trade network's first plot does not reach every plot,
