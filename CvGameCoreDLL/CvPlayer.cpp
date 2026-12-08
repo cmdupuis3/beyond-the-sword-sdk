@@ -10064,6 +10064,19 @@ void CvPlayer::setTurnActive(bool bNewValue, bool bDoTurn)
 					{
 						for (iI = (getID() + 1); iI < MAX_PLAYERS; iI++)
 						{
+							// A player that Python has given units or a city since CvGame::testAlive()
+							// last ran is made alive here, when its place in the round comes. A mod
+							// that makes a civ's first units at the start of a game turn (the births
+							// of Rise and Fall) counts on the civ having its turn in that round. The
+							// whole round can pass in one pass of CvGame::update(), before
+							// testAlive(), and does so more often now that AI moves are not played
+							// out: the civ was then passed over, and made alive at the end of the
+							// round, when its turn started at once.
+							if (!GET_PLAYER((PlayerTypes)iI).isAlive())
+							{
+								GET_PLAYER((PlayerTypes)iI).verifyAlive();
+							}
+
 							if (GET_PLAYER((PlayerTypes)iI).isAlive())
 							{
 								if (GC.getGameINLINE().isPbem() && GET_PLAYER((PlayerTypes)iI).isHuman())
