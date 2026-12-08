@@ -7581,6 +7581,16 @@ void CvPlot::changeVisibilityCount(TeamTypes eTeam, int iChange, InvisibleTypes 
 				updateFog();
 				updateMinimapColor();
 				updateCenterUnit();
+
+				// The layout shows a plot as worked only while the active team sees it
+				// (getVisibleImprovementState()), and the exe is told of a change only when a
+				// citizen starts or stops working the plot (isLayoutStateDifferent()). A worked
+				// plot that comes into sight kept its unworked look until then: the farms of a
+				// city that had just changed hands, for one.
+				if (isVisible(eTeam, false) && isBeingWorked())
+				{
+					setLayoutDirty(true);
+				}
 			}
 		}
 	}
@@ -9927,6 +9937,19 @@ void CvPlot::setLayoutDirty(bool bDirty)
 	if (!bDirty)
 	{
 		m_bLayoutDue = false;
+
+		if (m_bPlotLayoutDirty)
+		{
+			// the exe has made the layout anew from what the plot shows now: see
+			// isLayoutStateDifferent(), which compares with what the layout last made shows
+			bool bShownWorked;
+			bool bShownBonusWorked;
+			bool bShownImprovement;
+			getLayoutShown(bShownWorked, bShownBonusWorked, bShownImprovement);
+			m_bLayoutShownWorked = bShownWorked;
+			m_bLayoutShownBonusWorked = bShownBonusWorked;
+			m_bLayoutShownImprovement = bShownImprovement;
+		}
 	}
 
 	if (m_bPlotLayoutDirty != bDirty)
