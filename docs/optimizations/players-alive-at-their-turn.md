@@ -7,7 +7,7 @@
 | Scales with map size | not measured |
 | Scales with game era | not measured |
 | Value | low |
-| Commits | not committed |
+| Commits | `f03d7e2` |
 
 ## What it does
 A player that is not alive and is given units or a city becomes alive at the next

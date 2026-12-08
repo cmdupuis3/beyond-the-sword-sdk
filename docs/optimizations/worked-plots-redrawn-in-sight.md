@@ -7,7 +7,7 @@
 | Scales with map size | not measured |
 | Scales with game era | not measured |
 | Value | low |
-| Commits | not committed |
+| Commits | `32e4f4a` |
 
 ## What it does
 A plot's layout shows it as worked (the look of a farm with crops, a mine with carts) only
