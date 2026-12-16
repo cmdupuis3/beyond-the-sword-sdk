@@ -26,6 +26,20 @@ hashes on every turn up to turn 329 of the standard game and 292 of the huge one
 the Immigrants rule above: a city passes the Python check, stock reads 0 and turns it down,
 and tier 1 lets it qualify and the event fires.
 
+Other starts were first played on 2026-12-16 (all players AI by `setAIAutoPlay()`, 200
+turns). They found two bugs, neither an accepted divergence:
+
+- Fixed by `312f7e5`: [the upgrade code](optimizations/unit-upgrades.md) no longer settled
+  a player's strategy before its units moved. Pangaea, arid, seed 33 parted at turn 89 and
+  Archipelago, tropical, seed 5 at turn 90.
+- Open: Archipelago, standard, tropical, seed 5 still parts at turn 144. The first draw
+  that differs is an explorer's: stock draws "AI make explore faster ;)" where tier 1 draws
+  "AI explore". The bare port gives stock's game there, so a tier 1 change causes it; which
+  one is not known.
+
+With the fix, tier 1 gives the bare port's two hashes on all 201 turns of Pangaea, arid,
+seeds 33 and 34; Fractal, temperate, seed 7; and Continents, large, cold, seed 91.
+
 ## How they were found
 
 The seeded games were played to the time victory at turn 500 (time victory only) on the
@@ -42,6 +56,6 @@ the same game, and so did the bare port (`8c18309`), so no tier 1 change caused 
 
 ## Not checked
 
-- One seed, stock Python and stock XML. A divergence on a path these games never take, or
+- A few seeds, stock Python and stock XML. A divergence on a path these games never take, or
   later than where the games now part, is not known.
 - Whether stock ever reads another uninitialised local that matters.

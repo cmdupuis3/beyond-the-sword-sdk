@@ -7,7 +7,7 @@
 | Scales with map size | not measured |
 | Scales with game era | late |
 | Value | high |
-| Commits | `083f535`, `6d4f3da`, `eb1717f` |
+| Commits | `083f535`, `6d4f3da`, `eb1717f`, `312f7e5` (fix) |
 
 ## What it does
 `CvUnitAI::AI_upgrade()` ran for every AI unit every turn and called `AI_unitValue()` on
@@ -18,6 +18,12 @@ scores only the types on the unit's own upgrade tree, in the original order.
 comes from the XML alone. `CvUnit::getUpgradeCity()` and
 `CvPlayerAI::AI_goldToUpgradeAllUnits()` value only the types on the list.
 `CvUnit::canUpgrade()` looks for a city that can train the unit before it asks the price.
+
+`AI_unitValue()` asks for the player's strategy for attackers, city attackers and
+missionaries, and `AI_getStrategyHash()` keeps the first answer for the turn. So where the
+valuations are left out, `CvPlayerAI::AI_settleStrategyForUpgrade()` still asks, at the
+moment stock did: before the player's units move. Without it (`083f535` to `312f7e5`) some
+games left stock's: Pangaea, standard, arid, seed 33 at turn 89.
 
 ## What differs from stock
 Nothing in the game state: the same random numbers are drawn and the same upgrades chosen.
