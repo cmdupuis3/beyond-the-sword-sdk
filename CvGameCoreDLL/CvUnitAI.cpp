@@ -585,6 +585,9 @@ void CvUnitAI::AI_upgrade()
 	// and canUpgrade() then refused nearly all of them. The types that remain are visited
 	// in the same order, so the same random numbers are drawn and the same upgrades chosen.
 	// Types off the tree no longer reach upgradePrice() and its Python price override.
+	// Scoring them also settled the player's strategy for the turn, which is still done here.
+	GET_PLAYER(getOwnerINLINE()).AI_settleStrategyForUpgrade(AI_getUnitAIType());
+
 	if (!isReadyForUpgrade())
 	{
 		return;
