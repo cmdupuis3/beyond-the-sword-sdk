@@ -2800,44 +2800,61 @@ void CvMap::changeBlockAllUnits(int iX, int iY, int iChange)
 
 
 //
+// The blocks along one axis that the coordinates within iRange of iCenter lie in, wrapped the
+// way plotXY() does. Returns how many were written to aiBlocks. The window must not be wider
+// than the map.
+//
+// It goes from block to block, not by steps of a block's width: the last block is narrower
+// when the map's size is not a multiple of 8 (a standard map is 84 x 52), so such a step can
+// pass over it where the map wraps, or land off the map beyond it where it does not.
+//
+static int getWindowBlocks(int iCenter, int iRange, int iGridSize, bool bWrap, int iBlockShift, int* aiBlocks)
+{
+	int iNumBlocks = 0;
+	int iD = -iRange;
+
+	while (iD <= iRange)
+	{
+		const int iCoord = coordRange(iCenter + iD, iGridSize, bWrap);
+
+		if (iCoord < 0)
+		{
+			iD = -iCenter;	// the first on the map
+			continue;
+		}
+
+		if (iCoord >= iGridSize)
+		{
+			break;
+		}
+
+		const int iBlock = (iCoord >> iBlockShift);
+		aiBlocks[iNumBlocks++] = iBlock;
+		iD += std::min((iBlock + 1) << iBlockShift, iGridSize) - iCoord;
+	}
+
+	return iNumBlocks;
+}
+
+
+//
 // Whether any block touched by the plots within iRange of (iX, iY), counting range the way
 // plotXY() does with wrap included, has a bit of uiTeams set.
 //
 bool CvMap::isTeamInBlocks(const std::vector<unsigned long long>& aiBlockTeams, int iX, int iY, int iRange, unsigned long long uiTeams) const
 {
-	const int iBlockSize = (1 << TEAM_BLOCK_SHIFT);
-	int aiColumns[8];
-	int aiRows[8];
-	int iNumColumns = 0;
-	int iNumRows = 0;
+	const int iWidth = (2 * iRange) + 1;
 
-	if (((2 * iRange) + 1) > (6 * iBlockSize))
+	if ((iWidth > (6 << TEAM_BLOCK_SHIFT)) || (iWidth > getGridWidthINLINE()) || (iWidth > getGridHeightINLINE()))
 	{
 		return true;	// a window this wide is not worth ruling out block by block
 	}
 
-	// One sample every block width, and the far edge, lands in every block the window touches.
-	for (int iD = -iRange; ; iD += iBlockSize)
-	{
-		iD = std::min(iD, iRange);
-
-		const int iMapX = coordRange(iX + iD, getGridWidthINLINE(), isWrapXINLINE());
-		if ((iMapX >= 0) && (iMapX < getGridWidthINLINE()))
-		{
-			aiColumns[iNumColumns++] = (iMapX >> TEAM_BLOCK_SHIFT);
-		}
-
-		const int iMapY = coordRange(iY + iD, getGridHeightINLINE(), isWrapYINLINE());
-		if ((iMapY >= 0) && (iMapY < getGridHeightINLINE()))
-		{
-			aiRows[iNumRows++] = (iMapY >> TEAM_BLOCK_SHIFT);
-		}
-
-		if (iD == iRange)
-		{
-			break;
-		}
-	}
+	// 47 plots in a row lie in at most 7 blocks, and one more for a narrow one at the wrap
+	int aiColumns[8];
+	int aiRows[8];
+	const int iNumColumns = getWindowBlocks(iX, iRange, getGridWidthINLINE(), isWrapXINLINE(), TEAM_BLOCK_SHIFT, aiColumns);
+	const int iNumRows = getWindowBlocks(iY, iRange, getGridHeightINLINE(), isWrapYINLINE(), TEAM_BLOCK_SHIFT, aiRows);
 
 	for (int iRow = 0; iRow < iNumRows; iRow++)
 	{
