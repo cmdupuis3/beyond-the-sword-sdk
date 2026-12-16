@@ -27,18 +27,25 @@ the Immigrants rule above: a city passes the Python check, stock reads 0 and tur
 and tier 1 lets it qualify and the event fires.
 
 Other starts were first played on 2026-12-16 (all players AI by `setAIAutoPlay()`, 200
-turns). They found two bugs, neither an accepted divergence:
+turns). They found two bugs in tier 1 changes, neither an accepted divergence, both fixed:
 
-- Fixed by `312f7e5`: [the upgrade code](optimizations/unit-upgrades.md) no longer settled
-  a player's strategy before its units moved. Pangaea, arid, seed 33 parted at turn 89 and
-  Archipelago, tropical, seed 5 at turn 90.
-- Open: Archipelago, standard, tropical, seed 5 still parts at turn 144. The first draw
-  that differs is an explorer's: stock draws "AI make explore faster ;)" where tier 1 draws
-  "AI explore". The bare port gives stock's game there, so a tier 1 change causes it; which
-  one is not known.
+- `312f7e5`: [the upgrade code](optimizations/unit-upgrades.md) no longer settled a player's
+  strategy before its units moved. Pangaea, arid, seed 33 parted at turn 89 and Archipelago,
+  tropical, seed 5 at turn 90.
+- `23cc737`: [the danger index](optimizations/danger-scans.md) overlooked enemies in the
+  narrow last blocks of a map. Archipelago, tropical, seed 5 then parted at turn 144.
 
-With the fix, tier 1 gives the bare port's two hashes on all 201 turns of Pangaea, arid,
-seeds 33 and 34; Fractal, temperate, seed 7; and Continents, large, cold, seed 91.
+With both, tier 1 gives the stock DLL's two hashes on all 201 turns of these games
+(standard size unless said):
+
+| map script | climate | seeds |
+| --- | --- | --- |
+| Pangaea | arid | 33 |
+| Archipelago | tropical | 5, 6 |
+| Archipelago, small | rocky | 14 |
+| Terra | temperate | 11 |
+| Inland Sea, small | arid | 12 |
+| Fractal, large | cold | 13 |
 
 ## How they were found
 
