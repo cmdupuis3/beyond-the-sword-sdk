@@ -178,6 +178,7 @@ public:
 
 	int AI_unitImpassableCount(UnitTypes eUnit) const;
 	int AI_unitValue(UnitTypes eUnit, UnitAITypes eUnitAI, CvArea* pArea) const;
+	void AI_settleStrategyForUpgrade(UnitAITypes eUnitAI) const;
 	int AI_totalUnitAIs(UnitAITypes eUnitAI) const;
 	int AI_totalAreaUnitAIs(CvArea* pArea, UnitAITypes eUnitAI) const;
 	int AI_totalWaterAreaUnitAIs(CvArea* pArea, UnitAITypes eUnitAI) const;

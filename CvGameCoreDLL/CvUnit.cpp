@@ -7031,7 +7031,10 @@ CvCity* CvUnit::getUpgradeCity(bool bSearch) const
 	PROFILE_FUNC();
 
 	// getUpgradeCity(eUnit) finds no city for a type off this unit's upgrade tree, so only
-	// the types on it are valued, in the same order. (The stock code valued every unit type.)
+	// the types on it are valued, in the same order. (The stock code valued every unit type,
+	// which also settled the player's strategy for the turn.)
+	GET_PLAYER(getOwnerINLINE()).AI_settleStrategyForUpgrade(AI_getUnitAIType());
+
 	const std::vector<UnitTypes>& aeUpgradeUnits = getUpgradeUnitTypes();
 
 	if (aeUpgradeUnits.empty())

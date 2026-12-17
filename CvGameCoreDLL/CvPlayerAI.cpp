@@ -9464,6 +9464,34 @@ int CvPlayerAI::AI_unitImpassableCount(UnitTypes eUnit) const
 }
 
 
+//
+// Works this player's strategy out now if the stock code would have: call it before leaving
+// out AI_unitValue() for the unit types a unit cannot be upgraded to.
+//
+// AI_getStrategyHash() works the strategy out when it is first asked for in a turn and keeps
+// it for the turn, so when it is asked is part of the game. The stock upgrade code valued
+// every unit type for every unit, and for these three unit AIs AI_unitValue() asks for the
+// strategy. AI_doTurnUnitsPost() does that before the player's units move, so in stock an
+// improvement they finish, or a city they take, counts for the strategy from the next turn.
+//
+// A case of AI_unitValue() that comes to call AI_isDoStrategy() has to be added here.
+//
+void CvPlayerAI::AI_settleStrategyForUpgrade(UnitAITypes eUnitAI) const
+{
+	switch (eUnitAI)
+	{
+	case UNITAI_ATTACK:
+	case UNITAI_ATTACK_CITY:
+	case UNITAI_MISSIONARY:
+		AI_isDoStrategy(AI_DEFAULT_STRATEGY);	// not for a human, as in AI_unitValue()
+		break;
+
+	default:
+		break;
+	}
+}
+
+
 int CvPlayerAI::AI_unitValue(UnitTypes eUnit, UnitAITypes eUnitAI, CvArea* pArea) const
 {
 	PROFILE_FUNC();
@@ -17032,6 +17060,9 @@ int CvPlayerAI::AI_goldToUpgradeAllUnits(int iExpThreshold) const
 		
 		UnitAITypes eUnitAIType = pLoopUnit->AI_getUnitAIType();
 		CvArea* pUnitArea = pLoopUnit->area();
+
+		AI_settleStrategyForUpgrade(eUnitAIType);	// valuing every class's unit did
+
 		int iUnitValue = AI_unitValue(eUnitType, eUnitAIType, pUnitArea);
 
 		// upgradeAvailable() below holds for exactly the types on the unit's upgrade list, so
