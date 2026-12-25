@@ -5892,7 +5892,7 @@ void CvPlot::setRouteType(RouteTypes eNewValue, bool bUpdatePlotGroups)
 		m_eRouteType = eNewValue;
 		cityBuildsChanged();	// see CvCityAI::AI_isBestBuildKept()
 		updatePlotGroupBonus(true);
-		GC.getMapINLINE().noteRoute(eNewValue);
+		GC.getMapINLINE().noteRoute(eNewValue, isWater());	// a plot that becomes water has lost its route: see setPlotType()
 
 		// a route adds to the reach of the units here: see the team index in CvMap.cpp
 		GC.getMapINLINE().updatePlotTeams(this);

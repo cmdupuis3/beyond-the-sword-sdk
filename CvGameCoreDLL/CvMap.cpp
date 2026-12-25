@@ -153,6 +153,7 @@ void CvMap::reset(CvMapInitData* pInitInfo)
 	m_bAreaPlotsDirty = true;
 	m_bBonusPlotsDirty = true;
 	m_uiRoutesSeen = 0;
+	m_bWaterRouteSeen = false;
 	setFoundValuesAllDirty();
 	// another map: plot indices mean other plots (see calculatePathDistance())
 	stepDistancesChanged();
@@ -2183,7 +2184,7 @@ void CvMap::read(FDataStreamBase* pStream)
 	m_bCoastDirty = true;
 	for (int iI = 0; iI < numPlotsINLINE(); iI++)
 	{
-		noteRoute(m_pMapPlots[iI].getRouteType());
+		noteRoute(m_pMapPlots[iI].getRouteType(), m_pMapPlots[iI].isWater());
 	}
 	setFoundValuesAllDirty();
 	m_bSeasDirty = true;

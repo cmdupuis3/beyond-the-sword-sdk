@@ -17880,7 +17880,9 @@ int CvUnitAI::AI_maxStepsPerTurn() const
 		}
 	}
 
-	for (int iI = 0; iI < GC.getNumRouteInfos(); iI++)
+	const bool bRoutes = isRouteMovePossible();	// not for a ship, unless a route is on water
+
+	for (int iI = 0; bRoutes && (iI < GC.getNumRouteInfos()); iI++)
 	{
 		if (!GC.getMapINLINE().isRouteSeen((RouteTypes)iI))
 		{

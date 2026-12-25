@@ -8729,6 +8729,36 @@ bool CvUnit::canMoveImpassable() const
 	return m_pUnitInfo->isCanMoveImpassable();
 }
 
+// Whether a step of this unit can cost what a route costs (CvPlot::movementCost()), for
+// bounds on what a step costs at the least. A route counts only from one plot with a route to
+// another, and only if the unit can be on both without a city: a ship that enters or leaves a
+// city or a fort is charged a whole move or more. So a ship moves along a route only if there
+// is one on water, which the stock game never has.
+//
+// Tier 2 (see BridgedTiers.h): stricter bounds change which paths are searched for and in
+// which order, so one of two paths of equal cost can be chosen differently.
+// PATH_SHIPS_COUNT_ROUTES=1 is the off switch: routes on land count for ships too.
+//
+bool CvUnit::isRouteMovePossible() const
+{
+#ifndef REPRODUCE_BTS
+	static int iOff = -1;
+
+	if (iOff == -1)
+	{
+		iOff = ((GC.getDefineINT("PATH_SHIPS_COUNT_ROUTES") != 0) ? 1 : 0);
+	}
+
+	if ((iOff == 0) && (getDomainType() == DOMAIN_SEA) && !canMoveAllTerrain())
+	{
+		return GC.getMapINLINE().isWaterRouteSeen();
+	}
+#endif
+
+	return true;
+}
+
+
 bool CvUnit::canMoveAllTerrain() const
 {
 	return m_pUnitInfo->isCanMoveAllTerrain();

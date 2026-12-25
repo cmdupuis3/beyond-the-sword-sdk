@@ -371,6 +371,7 @@ public:
 	bool noDefensiveBonus() const;																					// Exposed to Python
 	bool ignoreBuildingDefense() const;																								// Exposed to Python
 	bool canMoveImpassable() const;																										// Exposed to Python
+	bool isRouteMovePossible() const;
 	bool canMoveAllTerrain() const;																										// Exposed to Python
 	bool flatMovementCost() const;																										// Exposed to Python
 	bool ignoreTerrainCost() const;																										// Exposed to Python

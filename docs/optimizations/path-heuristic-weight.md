@@ -39,5 +39,5 @@ in the standard game and on all but 8 of 929,923 in the huge one (2 dearer, 6 ch
 with the stock weight 20 of 953,985 differ.
 
 ## Not checked
-A game with railroads (the weight never fell below 10, so none was on the map in the
-seeded games), a game with a human, and multiplayer.
+A game with a human, and multiplayer. No railroad was on the map in these games; for one
+that has them see [ships leave routes out](ships-leave-routes-out.md).

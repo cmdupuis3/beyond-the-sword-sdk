@@ -965,6 +965,11 @@ static int pathHeuristicWeight(const CvSelectionGroup* pGroup)
 			iWeight = pathGcd(iWeight, GC.getMOVE_DENOMINATOR() / 2);
 		}
 
+		if (!pLoopUnit->isRouteMovePossible())
+		{
+			continue;	// a ship, and no route is on water
+		}
+
 		// a step from a plot with one route to a plot with another, of the routes on the map
 		const CvTeam& kTeam = GET_TEAM(pLoopUnit->getTeam());
 		for (int iI = 0; iI < iNumRoutes; iI++)

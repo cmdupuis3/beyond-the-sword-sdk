@@ -44,6 +44,7 @@
 | [Moving groups keep their path](moving-groups-keep-path.md) | 2 | grows | late | medium |
 | [Path searches the AI can do without](path-search-trimming.md) | 2 | grows | late | medium |
 | [Path searches head for the destination](path-heuristic-weight.md) | 2 | grows | not measured | medium |
+| [Ships leave routes out of the path guess](ships-leave-routes-out.md) | 2 | grows | late | medium |
 | [Sea searches to another sea left out](sea-searches-skipped.md) | 2 | flat | late | medium |
 | [Attacked targets keep the search tree](attack-targets-keep-tree.md) | 2 | grows | late | medium |
 | [Targets valued before their path is searched for](path-value-bounds.md) | 2 | grows | not measured | medium |
