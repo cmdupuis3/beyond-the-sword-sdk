@@ -4132,7 +4132,8 @@ bool CvSelectionGroup::isStockPathSearches()
 // its next step from it (getPathStep()).
 //
 // Whatever drops the pathfinder's tree drops the path too, the group's own steps along it
-// excepted: another unit moving, appearing or dying, a promotion, war or peace, a change of
+// excepted: another unit moving, appearing or dying, a promotion, war, peace, a war plan or a
+// treaty on who may enter whose land, a change of
 // the group's units, a new game turn. The path is used only by the same group for the same
 // destination and flags, on the plot it expects the group on, and with the movement points
 // it expects the group to have there.

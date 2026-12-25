@@ -3653,6 +3653,7 @@ void CvTeam::setOpenBorders(TeamTypes eIndex, bool bNewValue)
 		bOldFreeTrade = isFreeTrade(eIndex);
 
 		m_abOpenBorders[eIndex] = bNewValue;
+		CvSelectionGroup::dropPathSearch();	// as in setAtWar()
 
 		AI_setOpenBordersCounter(eIndex, 0);
 
@@ -3739,6 +3740,7 @@ void CvTeam::setForcePeace(TeamTypes eIndex, bool bNewValue)
 	FAssertMsg(eIndex >= 0, "eIndex is expected to be non-negative (invalid Index)");
 	FAssertMsg(eIndex < MAX_TEAMS, "eIndex is expected to be within maximum bounds (invalid Index)");
 	m_abForcePeace[eIndex] = bNewValue;
+	CvSelectionGroup::dropPathSearch();	// a team held to peace cannot start the war it planned: see setAtWar()
 
 	if (isForcePeace(eIndex))
 	{
@@ -3805,6 +3807,7 @@ void CvTeam::setVassal(TeamTypes eIndex, bool bNewValue, bool bCapitulated)
 		}
 
 		m_abVassal[eIndex] = bNewValue;
+		CvSelectionGroup::dropPathSearch();	// as in setAtWar()
 		invalidateAttitudeCache();	// see CvPlayerAI::AI_getAttitudeVal()
 
 		for (int iPlayer = nextPlayerSlotInUse(-1, MAX_PLAYERS); iPlayer < MAX_PLAYERS; iPlayer = nextPlayerSlotInUse(iPlayer, MAX_PLAYERS))

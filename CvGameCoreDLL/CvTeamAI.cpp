@@ -2823,6 +2823,11 @@ void CvTeamAI::AI_setWarPlan(TeamTypes eIndex, WarPlanTypes eNewValue, bool bWar
 		{
 			m_aeWarPlan[eIndex] = eNewValue;
 
+			// A war plan opens the land of the team it is against to the groups that may start
+			// the war (CvUnit::canMoveInto()). A stack can change it in the middle of its own
+			// turn and ask for paths again (CvUnitAI::AI_solveBlockageProblem()).
+			CvSelectionGroup::dropPathSearch();
+
 			AI_setWarPlanStateCounter(eIndex, 0);
 
 			AI_updateAreaStragies();

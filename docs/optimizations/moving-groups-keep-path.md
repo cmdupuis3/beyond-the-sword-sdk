@@ -18,7 +18,8 @@ as a new search would find. The path is now kept, plot by plot, and the group ta
 next step from it (`CvSelectionGroup::getPathStep()`).
 
 The path is dropped by whatever drops the pathfinder's tree, the group's own steps along
-it excepted: another unit moving, appearing or dying, a promotion, war or peace, a change
+it excepted: another unit moving, appearing or dying, a promotion, war, peace, a war plan or
+a treaty on who may enter whose land, a change
 of the group's units, a new game turn. It is used only by the same group for the same
 destination and flags, on the plot it expects, with the movement points it expects there.
 

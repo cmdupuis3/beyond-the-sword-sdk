@@ -27,7 +27,8 @@ Every path has the cost and turns the exe's pathfinder gives when it searches fr
   leave out the charge for the plot an attack is made from, or fit another unit. The new
   pathfinder ignores `bReuse` and drops its kept search when the group, start, moves, flags
   or an attack destination change, when any unit moves, appears, dies or is promoted, on
-  war or peace, and once a game turn.
+  war or peace, when a war plan, open borders, a vassal or a forced peace changes, and once
+  a game turn.
 - `getPathLastNode()`, `getPathFirstPlot()` and `getPathEndTurnPlot()` give nothing after a
   failed request or a dropped search, where the exe might have given an older path's end.
 - The kept search is not saved, so a loaded game can go on differently, as a stock one can.

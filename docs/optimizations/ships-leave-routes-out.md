@@ -7,7 +7,7 @@
 | Scales with map size | grows |
 | Scales with game era | late |
 | Value | medium |
-| Commits | not committed yet |
+| Commits | `d8a7789` |
 
 ## What it does
 The pathfinder guesses what is left of a path from the least a step can cost
@@ -45,7 +45,8 @@ With `PATH_VERIFY=1` over turns 401-490 (railroads on the map), 663,703 of 663,7
 without a turn limit got the turns and cost of the exe's pathfinder, or no path from either.
 None of the 36 others is a ship's: 3 are gunships', as with the off switch, and 33 are two
 land stacks on turn 468 that got no path from a search tree kept from an earlier request,
-where a new search finds one. That fault is not this change's, which leaves land groups alone.
+where a new search finds one. That fault was not this change's: a stack had changed its team's
+war plan in between, and the tree is now dropped when that happens (`CvTeamAI::AI_setWarPlan()`).
 
 ## Not checked
 The pinned compiler: these builds are Clang 22.1.8 without a PGO profile, which play the
