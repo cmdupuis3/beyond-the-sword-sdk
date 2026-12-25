@@ -7,7 +7,7 @@
 | Scales with map size | grows |
 | Scales with game era | late |
 | Value | low |
-| Commits | not committed yet |
+| Commits | `282eabd` |
 
 ## What it does
 `AI_pillage`, `AI_carrierSeaTransport`, `AI_shadow` and `AI_pickup` looked for a path to every

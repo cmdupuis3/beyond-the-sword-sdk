@@ -7,7 +7,7 @@
 | Scales with map size | grows |
 | Scales with game era | late |
 | Value | low |
-| Commits | not committed yet |
+| Commits | `282eabd` |
 
 ## What it does
 `CvUnitAI::AI_retreatToCity()` sends a unit to the city the fewest turns away. It looked for
