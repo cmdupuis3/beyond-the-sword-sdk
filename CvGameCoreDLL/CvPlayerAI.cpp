@@ -18944,6 +18944,8 @@ int CvPlayerAI::AI_getUnitCombatWeight(UnitCombatTypes eUnitCombat) const
 
 void CvPlayerAI::AI_doEnemyUnitData()
 {
+	PROFILE_FUNC();
+
 	std::vector<int> aiUnitCounts(GC.getNumUnitInfos(), 0);
 	
 	std::vector<int> aiDomainSums(NUM_DOMAIN_TYPES, 0);
@@ -18956,10 +18958,15 @@ void CvPlayerAI::AI_doEnemyUnitData()
 	int iNewTotal = 0;
 	
 	
-	for (iI = 0; iI < GC.getMapINLINE().numPlotsINLINE(); iI++)
+	// Units are added up, so only the plots with a unit are looked at, in whatever order. See
+	// CvMap::getPlotsWithUnits().
+	static std::vector<CvPlot*> s_apUnitPlots;
+	GC.getMapINLINE().getPlotsWithUnits(0, true, s_apUnitPlots);
+
+	for (size_t iPlot = 0; iPlot < s_apUnitPlots.size(); iPlot++)
 	{
 		
-		CvPlot* pLoopPlot = GC.getMapINLINE().plotByIndexINLINE(iI);
+		CvPlot* pLoopPlot = s_apUnitPlots[iPlot];
 		int iAdjacentAttackers = -1;
 		if (pLoopPlot->isVisible(getTeam(), false))
 		{

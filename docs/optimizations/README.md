@@ -40,6 +40,7 @@
 | [XML lists and technology masks](xml-lists-and-tech-masks.md) | 1 | not measured | late | medium |
 | [Yield and route symbols off the screen made a few at a time](symbols-off-screen.md) | 1 | grows | late | medium |
 | [Yield-value inputs kept for a pass over the city](yield-value-inputs.md) | 1 | not measured | late | medium |
+| [City values kept while workers' needs are worked out](worker-values-kept.md) | 1 | flat | early | medium |
 | [Cities keep their chosen builds](city-keeps-builds.md) | 2 | flat | late | medium |
 | [Moving groups keep their path](moving-groups-keep-path.md) | 2 | grows | late | medium |
 | [Path searches the AI can do without](path-search-trimming.md) | 2 | grows | late | medium |
@@ -77,6 +78,10 @@
 | [An order that waits for the unit's moves passes the selection on](held-order-passes-selection.md) | 1 | not measured | not measured | low |
 | [A player given units is alive when its turn comes](players-alive-at-their-turn.md) | 1 | not measured | not measured | low |
 | [Worked plots redrawn when they come into sight](worked-plots-redrawn-in-sight.md) | 1 | not measured | not measured | low |
+| [A city's world wonders counted](world-wonders-counted.md) | 1 | grows | late | low |
+| [Cheap tests first in the value of a building](building-value-cheap-tests-first.md) | 1 | grows | late | low |
+| [Enemy unit weights from the plots with units](enemy-unit-weights-from-units.md) | 1 | grows | const | low |
+| [Plots whose improvement has no upgrade valued once](plot-value-without-upgrade.md) | 1 | flat | const | low |
 | [AI choices draw from streams of their own](ai-random-streams.md) | 2 | not measured | not measured | low |
 | [Idle units at peace keep their decision](idle-units-kept.md) | 2 | flat | not measured | low |
 | [Explorers look for paths from the best plot down](explore-best-first.md) | 2 | flat | not measured | low |

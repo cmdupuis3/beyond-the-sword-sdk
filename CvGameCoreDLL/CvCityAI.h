@@ -139,7 +139,7 @@ protected:
 
 	bool m_bAssignWorkDirty;
 	int m_iAssignFromScratchTurn;	// see AI_isAssignedFromScratch(); not saved
-	// City-wide values AI_yieldValue() needs, kept while AI_assignWorkingPlots() runs: see AI_assignCached()
+	// City-wide values AI_yieldValue() needs, kept while an AssignCacheScope is open: see AI_assignCached()
 	enum AssignCacheTypes
 	{
 		ASSIGN_CACHE_FOOD_DIFFERENCE,
@@ -158,6 +158,35 @@ protected:
 	int m_aiAssignCacheValue[NUM_ASSIGN_CACHE_TYPES];
 
 	int AI_assignCached(AssignCacheTypes eType);
+
+	// Keeps the values until it goes out of scope. Inside another one of the same city it does
+	// nothing, and the outer one goes on.
+	struct AssignCacheScope
+	{
+		explicit AssignCacheScope(CvCityAI& kCity) : m_kCity(kCity), m_bOuter(!kCity.m_bAssignCacheActive)
+		{
+			if (m_bOuter)
+			{
+				m_kCity.m_bAssignCacheActive = true;
+				m_kCity.m_iAssignCacheChangeCount = -1;
+			}
+		}
+		~AssignCacheScope()
+		{
+			if (m_bOuter)
+			{
+				m_kCity.m_bAssignCacheActive = false;
+			}
+		}
+
+	private:
+		AssignCacheScope(const AssignCacheScope&);
+		AssignCacheScope& operator=(const AssignCacheScope&);
+
+		CvCityAI& m_kCity;
+		const bool m_bOuter;
+	};
+	friend struct AssignCacheScope;
 
 	// What AI_yieldValue() reads about the city and its owner that does not change when
 	// a plot is worked or a specialist assigned: see AI_yieldValueContext()
