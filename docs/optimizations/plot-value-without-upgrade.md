@@ -7,7 +7,7 @@
 | Scales with map size | flat |
 | Scales with game era | const |
 | Value | low |
-| Commits | not committed yet |
+| Commits | `412c675` |
 
 ## What it does
 `CvCityAI::AI_plotValue()` values a plot by its yields as they are and as they will be once

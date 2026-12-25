@@ -7,7 +7,7 @@
 | Scales with map size | grows |
 | Scales with game era | const |
 | Value | low |
-| Commits | not committed yet |
+| Commits | `412c675` |
 
 ## What it does
 `CvPlayerAI::AI_doEnemyUnitData()` weighs the units a player can see, once a player turn, and

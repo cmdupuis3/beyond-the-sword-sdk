@@ -7,7 +7,7 @@
 | Scales with map size | flat |
 | Scales with game era | early |
 | Value | medium |
-| Commits | not committed yet |
+| Commits | `412c675` |
 
 ## What it does
 `CvCityAI::AI_updateBestBuild()` and `AI_updateWorkersNeededHere()` value the city's plots one

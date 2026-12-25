@@ -7,7 +7,7 @@
 | Scales with map size | grows |
 | Scales with game era | late |
 | Value | low |
-| Commits | not committed yet |
+| Commits | `412c675` |
 
 ## What it does
 `CvCityAI::AI_neededDefenders()` asks whether the city has a world wonder that is not
