@@ -1458,6 +1458,71 @@ static bool pathValueBounds()
 #endif
 }
 
+//
+// The same for four searches that look for a path to every target and divide what it is worth
+// by the turns the path takes: AI_pillage(), AI_carrierSeaTransport(), AI_shadow() and
+// AI_pickup(). See AI_bestTargetInReach().
+//
+// Tier 2, for the reason given above. PATH_TARGETS_STOCK=1 is the off switch.
+//
+static bool pathTargetsValuedFirst()
+{
+#ifdef REPRODUCE_BTS
+	return false;
+#else
+	static int iOff = -1;
+
+	if (iOff == -1)
+	{
+		iOff = ((GC.getDefineINT("PATH_TARGETS_STOCK") != 0) ? 1 : 0);
+	}
+
+	return (iOff == 0);
+#endif
+}
+
+//
+// AI_retreatToCity() goes to the city the fewest turns away, and looked for a path to every
+// city, however far, in up to four passes. The cities are now tried from the nearest on, and
+// a path is looked for only within the turns that would beat the best city so far. Passes
+// that cannot find what the one before did not are left out: see AI_retreatToCity().
+//
+// Tier 2: from the same paths the same city is chosen, but a search with a turn limit can
+// find a dearer path that takes fewer turns, and fewer searches change what the K-Mod
+// pathfinder carries over. PATH_RETREAT_STOCK=1 is the off switch.
+//
+static bool retreatNearestFirst()
+{
+#ifdef REPRODUCE_BTS
+	return false;
+#else
+	static int iOff = -1;
+
+	if (iOff == -1)
+	{
+		iOff = ((GC.getDefineINT("PATH_RETREAT_STOCK") != 0) ? 1 : 0);
+	}
+
+	return (iOff == 0);
+#endif
+}
+
+#ifdef BRIDGED_PROFILE
+// PATH_BOUNDS_VERIFY: a global define for profile builds. Set, the stock searches are run as
+// well, and a different target counts as a miss.
+static bool isPathBoundsVerify()
+{
+	static int iVerify = -1;
+
+	if (iVerify == -1)
+	{
+		iVerify = ((GC.getDefineINT("PATH_BOUNDS_VERIFY") != 0) ? 1 : 0);
+	}
+
+	return (iVerify != 0);
+}
+#endif
+
 // RANGE_SCAN_STOCK is a global define. Set, the searches below that look at every plot within
 // range of the unit do so, as the stock code does. Otherwise they are given only the plots
 // that can pass their first tests, in the same order (CvMap::getRangePlots()), and
@@ -1538,10 +1603,28 @@ static inline void rangeScanCheck(const CvPlot* pPlot)
 struct BoundedTarget
 {
 	CvPlot* pPlot;
-	int iValue;			// its value, or for AI_pillageRange() what it is worth before the path's turns divide it
+	int iValue;			// its value, or for AI_pillageRange() and AI_bestTargetInReach() what it is worth before the path's turns divide it
 	int iMostValue;		// the most it can be worth
 	int iOrder;			// its place in the stock loop: the earlier of two worth the same wins
 	bool operator<(const BoundedTarget& kOther) const { return (iMostValue > kOther.iMostValue); }
+};
+
+// A city AI_retreatToCity() can go to: see retreatNearestFirst()
+struct RetreatCity
+{
+	CvPlot* pPlot;
+	int iFactor;		// its value is the turns its path takes times this, and the lowest value wins
+	int iMinTurns;		// the fewest turns its distance allows
+	int iDistance;
+	int iOrder;			// its place in the stock loop: the earlier of two worth the same wins
+	bool operator<(const RetreatCity& kOther) const
+	{
+		if ((iMinTurns * iFactor) != (kOther.iMinTurns * kOther.iFactor))
+		{
+			return ((iMinTurns * iFactor) < (kOther.iMinTurns * kOther.iFactor));
+		}
+		return ((iDistance != kOther.iDistance) ? (iDistance < kOther.iDistance) : (iOrder < kOther.iOrder));
+	}
 };
 
 // where the player's other workers stand that have yet to decide this turn, for the worker now deciding
@@ -7051,6 +7134,12 @@ bool CvUnitAI::AI_shadow(UnitAITypes eUnitAI, int iMax, int iMaxRatio, bool bWit
 	iBestValue = 0;
 	pBestUnit = NULL;
 
+	// see pathTargetsValuedFirst()
+	const bool bValueFirst = pathTargetsValuedFirst();
+	const int iMaxStepsPerTurn = (bValueFirst ? AI_maxStepsPerTurn() : 1);
+	std::vector<BoundedTarget> aTargets;
+	std::vector<CvUnit*> apTargetUnits;
+
 	for(pLoopUnit = GET_PLAYER(getOwnerINLINE()).firstUnit(&iLoop); pLoopUnit != NULL; pLoopUnit = GET_PLAYER(getOwnerINLINE()).nextUnit(&iLoop))
 	{
 		if (pLoopUnit != this)
@@ -7076,7 +7165,12 @@ bool CvUnitAI::AI_shadow(UnitAITypes eUnitAI, int iMax, int iMaxRatio, bool bWit
 									{
 										if (!(pLoopUnit->plot()->isVisibleEnemyUnit(this)))
 										{
-											if (generatePath(pLoopUnit->plot(), 0, true, &iPathTurns))
+											if (bValueFirst)
+											{
+												AI_addTargetInReach(aTargets, pLoopUnit->plot(), (1 + pLoopUnit->getGroup()->getCargo()) * 1000, iMaxStepsPerTurn);
+												apTargetUnits.push_back(pLoopUnit);
+											}
+											else if (generatePath(pLoopUnit->plot(), 0, true, &iPathTurns))
 											{
 												//if (iPathTurns <= iMaxPath) XXX
 												{
@@ -7099,6 +7193,17 @@ bool CvUnitAI::AI_shadow(UnitAITypes eUnitAI, int iMax, int iMaxRatio, bool bWit
 					}
 				}
 			}
+		}
+	}
+
+	if (bValueFirst)
+	{
+		CvPlot* pEndTurnPlot;
+		const int iBestTarget = AI_bestTargetInReach(aTargets, pEndTurnPlot);
+
+		if (iBestTarget != -1)
+		{
+			pBestUnit = apTargetUnits[iBestTarget];
 		}
 	}
 
@@ -11847,6 +11952,89 @@ bool CvUnitAI::AI_anyAttack(int iRange, int iOddsThreshold, int iMinStack, bool 
 	return false;
 }
 
+// Adds a target for AI_bestTargetInReach(): iValue is what it is worth before the turns of
+// the path divide it. Its order is its place among the targets added.
+void CvUnitAI::AI_addTargetInReach(std::vector<BoundedTarget>& aTargets, CvPlot* pPlot, int iValue, int iMaxStepsPerTurn) const
+{
+	BoundedTarget kTarget;
+
+	kTarget.pPlot = pPlot;
+	kTarget.iValue = iValue;
+	// (a path to the plot the unit is on may take no turn)
+	kTarget.iMostValue = iValue / ((atPlot(pPlot) ? 0 : AI_minPathTurns(pPlot, iMaxStepsPerTurn)) + 1);
+	kTarget.iOrder = (int)aTargets.size();
+	aTargets.push_back(kTarget);
+}
+
+
+// See pathTargetsValuedFirst(). The target worth the most once its value is divided by the
+// turns its path takes, plus one: the one the stock loop would choose, the earliest if some
+// are worth the same. Paths are looked for from the target that could be worth the most down,
+// until none left could beat the best. Returns the target's order, or -1 if none is worth
+// anything or can be reached; pEndTurnPlot is where the first turn of its path ends.
+int CvUnitAI::AI_bestTargetInReach(std::vector<BoundedTarget>& aTargets, CvPlot*& pEndTurnPlot) const
+{
+	int iBestValue = 0;
+	int iBestOrder = -1;
+	int iPathTurns;
+
+	pEndTurnPlot = NULL;
+
+	std::stable_sort(aTargets.begin(), aTargets.end());
+
+	for (size_t iTarget = 0; iTarget < aTargets.size(); iTarget++)
+	{
+		const BoundedTarget& kTarget = aTargets[iTarget];
+
+		// the rest are worth no more than this one, and come after it in stock order if they tie
+		if ((kTarget.iMostValue <= 0) || (kTarget.iMostValue < iBestValue) || ((kTarget.iMostValue == iBestValue) && (kTarget.iOrder > iBestOrder)))
+		{
+			break;
+		}
+
+		if (generatePath(kTarget.pPlot, 0, true, &iPathTurns))
+		{
+			const int iValue = kTarget.iValue / (iPathTurns + 1);
+
+			if ((iValue > iBestValue) || ((iValue == iBestValue) && (iValue > 0) && (kTarget.iOrder < iBestOrder)))
+			{
+				iBestValue = iValue;
+				iBestOrder = kTarget.iOrder;
+				pEndTurnPlot = getPathEndTurnPlot();
+			}
+		}
+	}
+
+#ifdef BRIDGED_PROFILE
+	if (isPathBoundsVerify())
+	{
+		static BridgedProfileSample aSamples[2] = { { "path bounds verify: value first, same target" }, { "path bounds verify: value first, DIFFERENT TARGET" } };
+		int iStockValue = 0;
+		int iStockOrder = -1;
+
+		for (size_t iTarget = 0; iTarget < aTargets.size(); iTarget++)
+		{
+			const BoundedTarget& kTarget = aTargets[iTarget];
+
+			if (generatePath(kTarget.pPlot, 0, true, &iPathTurns))
+			{
+				const int iValue = kTarget.iValue / (iPathTurns + 1);
+
+				if ((iValue > iStockValue) || ((iValue == iStockValue) && (iValue > 0) && (kTarget.iOrder < iStockOrder)))
+				{
+					iStockValue = iValue;
+					iStockOrder = kTarget.iOrder;
+				}
+			}
+		}
+		bridgedProfileAdd(&aSamples[(iStockOrder == iBestOrder) ? 0 : 1], 0);
+	}
+#endif
+
+	return iBestOrder;
+}
+
+
 // See pathValueBounds(). AI_anyAttack() (bCities false) and AI_cityAttack() (bCities true)
 // without bFollow: the same plots, tests and choice, with the odds worked out before any
 // path is looked for. Returns true if a mission was pushed.
@@ -12614,6 +12802,12 @@ bool CvUnitAI::AI_pillage(int iBonusValueThreshold)
 	pBestPlot = NULL;
 	pBestPillagePlot = NULL;
 
+	// see pathTargetsValuedFirst()
+	const bool bValueFirst = pathTargetsValuedFirst();
+	const int iMaxStepsPerTurn = (bValueFirst ? AI_maxStepsPerTurn() : 1);
+	std::vector<BoundedTarget> aTargets;
+	std::vector<CvPlot*> apTargetPlots;
+
 	const std::vector<int>* paiScanPlots = AI_plotValidScanList();	// only the plots AI_plotValid() can accept
 	const int iNumScanPlots = ((paiScanPlots != NULL) ? (int)paiScanPlots->size() : GC.getMapINLINE().numPlotsINLINE());
 	for (int iScan = 0; iScan < iNumScanPlots; iScan++)
@@ -12635,7 +12829,20 @@ bool CvUnitAI::AI_pillage(int iBonusValueThreshold)
                         {
                             if (GET_PLAYER(getOwnerINLINE()).AI_plotTargetMissionAIs(pLoopPlot, MISSIONAI_PILLAGE, getGroup(), 1) == 0)
                             {
-                                if (generatePath(pLoopPlot, 0, true, &iPathTurns))
+                                if (bValueFirst)
+                                {
+                                    iValue = AI_pillageValue(pLoopPlot, iBonusValueThreshold) * 1000;
+
+									// (as below: dividing by 10 before the turns or after them comes to the same)
+									if (!isEnemy(pLoopPlot->getTeam()) && plot()->getTeam() == pLoopPlot->getTeam())
+									{
+										iValue /= 10;
+									}
+
+                                    AI_addTargetInReach(aTargets, pLoopPlot, iValue, iMaxStepsPerTurn);
+                                    apTargetPlots.push_back(pLoopPlot);
+                                }
+                                else if (generatePath(pLoopPlot, 0, true, &iPathTurns))
                                 {
                                     iValue = AI_pillageValue(pLoopPlot, iBonusValueThreshold);
 
@@ -12662,6 +12869,16 @@ bool CvUnitAI::AI_pillage(int iBonusValueThreshold)
                     }
 			    }
 			}
+		}
+	}
+
+	if (bValueFirst)
+	{
+		const int iBestTarget = AI_bestTargetInReach(aTargets, pBestPlot);
+
+		if (iBestTarget != -1)
+		{
+			pBestPillagePlot = apTargetPlots[iBestTarget];
 		}
 	}
 
@@ -14093,6 +14310,12 @@ bool CvUnitAI::AI_carrierSeaTransport()
 		}
 	}
 
+	// see pathTargetsValuedFirst()
+	const bool bValueFirst = pathTargetsValuedFirst();
+	const int iMaxStepsPerTurn = (bValueFirst ? AI_maxStepsPerTurn() : 1);
+	std::vector<BoundedTarget> aTargets;
+	std::vector<CvPlot*> apTargetPlots;
+
 	for (iI = 0; iI < GC.getMapINLINE().numPlotsINLINE(); iI++)
 	{
 		pLoopPlot = GC.getMapINLINE().plotByIndexINLINE(iI);
@@ -14207,7 +14430,7 @@ bool CvUnitAI::AI_carrierSeaTransport()
 						bool bStealth = (getInvisibleType() != NO_INVISIBLE);
 						if (GET_PLAYER(getOwnerINLINE()).AI_plotTargetMissionAIs(pLoopPlot, MISSIONAI_CARRIER, getGroup(), bStealth ? 5 : 3) <= (bStealth ? 0 : 3))
 						{
-							if (generatePath(pLoopPlot, 0, true, &iPathTurns))
+							if (bValueFirst || generatePath(pLoopPlot, 0, true, &iPathTurns))
 							{
 								iValue *= 1000;
 								
@@ -14226,6 +14449,13 @@ bool CvUnitAI::AI_carrierSeaTransport()
 
 								iValue += (GET_PLAYER(getOwnerINLINE()).AI_plotTargetMissionAIs(pLoopPlot, MISSIONAI_ASSAULT, getGroup(), 2) * 2000);
 
+								if (bValueFirst)
+								{
+									AI_addTargetInReach(aTargets, pLoopPlot, iValue, iMaxStepsPerTurn);
+									apTargetPlots.push_back(pLoopPlot);
+									continue;
+								}
+
 								iValue /= (iPathTurns + 1);
 
 								if (iValue > iBestValue)
@@ -14239,6 +14469,16 @@ bool CvUnitAI::AI_carrierSeaTransport()
 					}
 				}
 			}
+		}
+	}
+
+	if (bValueFirst)
+	{
+		const int iBestTarget = AI_bestTargetInReach(aTargets, pBestPlot);
+
+		if (iBestTarget != -1)
+		{
+			pBestCarrierPlot = apTargetPlots[iBestTarget];
 		}
 	}
 
@@ -15780,19 +16020,120 @@ bool CvUnitAI::AI_travelToUpgradeCity()
 	return false;
 }
 
+// The search of AI_retreatToCity() as stock does it: one pass over every city. Returns where
+// the first turn of the path to the best one ends, or NULL.
+CvPlot* CvUnitAI::AI_retreatStock(int iPass, bool bPrimary, bool bAirlift, int iMaxPath, int iCurrentDanger, const CvPlot*& pBestCityPlot)
+{
+	CvCity* pLoopCity;
+	CvPlot* pBestPlot = NULL;
+	int iPathTurns;
+	int iValue;
+	int iBestValue = MAX_INT;
+	int iLoop;
+
+	for (pLoopCity = GET_PLAYER(getOwnerINLINE()).firstCity(&iLoop); pLoopCity != NULL; pLoopCity = GET_PLAYER(getOwnerINLINE()).nextCity(&iLoop))
+	{
+		if (AI_plotValid(pLoopCity->plot()))
+		{
+			if (!bPrimary || GET_PLAYER(getOwnerINLINE()).AI_isPrimaryArea(pLoopCity->area()))
+			{
+				if (!bAirlift || (pLoopCity->getMaxAirlift() > 0))
+				{
+					if (!(pLoopCity->plot()->isVisibleEnemyUnit(this)))
+					{
+						if (!atPlot(pLoopCity->plot()) && generatePath(pLoopCity->plot(), ((iPass > 1) ? MOVE_IGNORE_DANGER : 0), true, &iPathTurns, ((iPass == 2) ? 1 : iMaxPath)))
+						{
+							if (iPathTurns <= ((iPass == 2) ? 1 : iMaxPath))
+							{
+								if ((iPass > 0) || (getGroup()->canFight() || GET_PLAYER(getOwnerINLINE()).AI_getPlotDanger(pLoopCity->plot()) < iCurrentDanger))
+								{
+									iValue = iPathTurns;
+									
+									if (AI_getUnitAIType() == UNITAI_SETTLER_SEA)
+									{
+										iValue *= 1 + std::max(0, GET_PLAYER(getOwnerINLINE()).AI_totalAreaUnitAIs(pLoopCity->area(), UNITAI_SETTLE) - GET_PLAYER(getOwnerINLINE()).AI_totalAreaUnitAIs(pLoopCity->area(), UNITAI_SETTLER_SEA));
+									}
+
+									if (iValue < iBestValue)
+									{
+										iBestValue = iValue;
+										pBestPlot = getPathEndTurnPlot();
+										pBestCityPlot = pLoopCity->plot();
+										FAssert(!atPlot(pBestPlot));
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	return pBestPlot;
+}
+
+
+// The same pass over the cities of aCities, which are in order of the least they can be worth:
+// see retreatNearestFirst(). bDangerRefused is set if a city was left out for its danger.
+CvPlot* CvUnitAI::AI_retreatNearest(const std::vector<RetreatCity>& aCities, int iPass, int iMaxPath, int iCurrentDanger, bool& bDangerRefused, const CvPlot*& pBestCityPlot) const
+{
+	const int iFlags = ((iPass > 1) ? MOVE_IGNORE_DANGER : 0);
+	const bool bMindDanger = ((iPass == 0) && !getGroup()->canFight());
+	CvPlot* pBestPlot = NULL;
+	int iBestValue = MAX_INT;
+	int iBestOrder = MAX_INT;
+	int iPathTurns;
+
+	for (size_t iCity = 0; iCity < aCities.size(); iCity++)
+	{
+		const RetreatCity& kCity = aCities[iCity];
+
+		if ((kCity.iMinTurns * kCity.iFactor) > iBestValue)
+		{
+			break;
+		}
+
+		// the most turns with which it is chosen; a tie goes to the city stock meets first
+		int iTurns = ((iPass == 2) ? 1 : iMaxPath);
+		if (pBestPlot != NULL)
+		{
+			iTurns = std::min(iTurns, (iBestValue - ((kCity.iOrder < iBestOrder) ? 0 : 1)) / kCity.iFactor);
+		}
+		if (kCity.iMinTurns > iTurns)
+		{
+			continue;
+		}
+
+		if (bMindDanger && (GET_PLAYER(getOwnerINLINE()).AI_getPlotDanger(kCity.pPlot) >= iCurrentDanger))
+		{
+			bDangerRefused = true;
+			continue;
+		}
+
+		if (generatePath(kCity.pPlot, iFlags, true, &iPathTurns, iTurns) && (iPathTurns <= iTurns))
+		{
+			iBestValue = iPathTurns * kCity.iFactor;
+			iBestOrder = kCity.iOrder;
+			pBestPlot = getPathEndTurnPlot();
+			pBestCityPlot = kCity.pPlot;
+			FAssert(!atPlot(pBestPlot));
+		}
+	}
+
+	return pBestPlot;
+}
+
+
 // Returns true if a mission was pushed...
 bool CvUnitAI::AI_retreatToCity(bool bPrimary, bool bAirlift, int iMaxPath)
 {
 	PROFILE_FUNC();
 
 	CvCity* pCity;
-	CvCity* pLoopCity;
 	CvPlot* pBestPlot = NULL;
-	int iPathTurns;
-	int iValue;
-	int iBestValue = MAX_INT;
+	const CvPlot* pBestCityPlot = NULL;
 	int iPass;
-	int iLoop;
 	int iCurrentDanger = GET_PLAYER(getOwnerINLINE()).AI_getPlotDanger(plot());
 
 	pCity = plot()->getPlotCity();
@@ -15819,44 +16160,69 @@ bool CvUnitAI::AI_retreatToCity(bool bPrimary, bool bAirlift, int iMaxPath)
 		}
 	}
 
+	// see retreatNearestFirst(): the cities any pass can choose, nearest first
+	const bool bNearestFirst = retreatNearestFirst();
+	bool bDangerRefused = false;
+	std::vector<RetreatCity> aCities;
+
+	if (bNearestFirst)
+	{
+		const int iMaxStepsPerTurn = AI_maxStepsPerTurn();
+		int iLoop;
+		int iOrder = 0;
+
+		for (CvCity* pLoopCity = GET_PLAYER(getOwnerINLINE()).firstCity(&iLoop); pLoopCity != NULL; pLoopCity = GET_PLAYER(getOwnerINLINE()).nextCity(&iLoop), iOrder++)
+		{
+			if (!atPlot(pLoopCity->plot()) && AI_plotValid(pLoopCity->plot()) &&
+				(!bPrimary || GET_PLAYER(getOwnerINLINE()).AI_isPrimaryArea(pLoopCity->area())) &&
+				(!bAirlift || (pLoopCity->getMaxAirlift() > 0)) &&
+				!(pLoopCity->plot()->isVisibleEnemyUnit(this)))
+			{
+				RetreatCity kCity;
+				kCity.pPlot = pLoopCity->plot();
+				kCity.iFactor = 1;
+				if (AI_getUnitAIType() == UNITAI_SETTLER_SEA)
+				{
+					kCity.iFactor += std::max(0, GET_PLAYER(getOwnerINLINE()).AI_totalAreaUnitAIs(pLoopCity->area(), UNITAI_SETTLE) - GET_PLAYER(getOwnerINLINE()).AI_totalAreaUnitAIs(pLoopCity->area(), UNITAI_SETTLER_SEA));
+				}
+				kCity.iMinTurns = AI_minPathTurns(kCity.pPlot, iMaxStepsPerTurn);
+				kCity.iDistance = stepDistance(getX_INLINE(), getY_INLINE(), kCity.pPlot->getX_INLINE(), kCity.pPlot->getY_INLINE());
+				kCity.iOrder = iOrder;
+				aCities.push_back(kCity);
+			}
+		}
+
+		std::sort(aCities.begin(), aCities.end());
+	}
+
 	for (iPass = 0; iPass < 4; iPass++)
 	{
-		for (pLoopCity = GET_PLAYER(getOwnerINLINE()).firstCity(&iLoop); pLoopCity != NULL; pLoopCity = GET_PLAYER(getOwnerINLINE()).nextCity(&iLoop))
+		if (bNearestFirst)
 		{
-			if (AI_plotValid(pLoopCity->plot()))
-			{
-				if (!bPrimary || GET_PLAYER(getOwnerINLINE()).AI_isPrimaryArea(pLoopCity->area()))
-				{
-					if (!bAirlift || (pLoopCity->getMaxAirlift() > 0))
-					{
-						if (!(pLoopCity->plot()->isVisibleEnemyUnit(this)))
-						{
-							if (!atPlot(pLoopCity->plot()) && generatePath(pLoopCity->plot(), ((iPass > 1) ? MOVE_IGNORE_DANGER : 0), true, &iPathTurns, ((iPass == 2) ? 1 : iMaxPath)))
-							{
-								if (iPathTurns <= ((iPass == 2) ? 1 : iMaxPath))
-								{
-									if ((iPass > 0) || (getGroup()->canFight() || GET_PLAYER(getOwnerINLINE()).AI_getPlotDanger(pLoopCity->plot()) < iCurrentDanger))
-									{
-										iValue = iPathTurns;
-										
-										if (AI_getUnitAIType() == UNITAI_SETTLER_SEA)
-										{
-											iValue *= 1 + std::max(0, GET_PLAYER(getOwnerINLINE()).AI_totalAreaUnitAIs(pLoopCity->area(), UNITAI_SETTLE) - GET_PLAYER(getOwnerINLINE()).AI_totalAreaUnitAIs(pLoopCity->area(), UNITAI_SETTLER_SEA));
-										}
+			// A pass that would only do again what found nothing before is left out. The second
+			// takes the cities the first refused for their danger. The last two ignore danger on
+			// the way, which the path functions mind only for a group that cannot fight.
+			const bool bNoUse = ((iPass > 0) && (getGroup()->canFight() || ((iPass == 1) && !bDangerRefused)));
 
-										if (iValue < iBestValue)
-										{
-											iBestValue = iValue;
-											pBestPlot = getPathEndTurnPlot();
-											FAssert(!atPlot(pBestPlot));
-										}
-									}
-								}
-							}
-						}
-					}
-				}
+			if (!bNoUse)
+			{
+				pBestPlot = AI_retreatNearest(aCities, iPass, iMaxPath, iCurrentDanger, bDangerRefused, pBestCityPlot);
 			}
+
+#ifdef BRIDGED_PROFILE
+			if (isPathBoundsVerify())
+			{
+				static BridgedProfileSample aSamples[4] = { { "path bounds verify: retreat, same city" }, { "path bounds verify: retreat, DIFFERENT CITY" },
+					{ "path bounds verify: retreat, pass of no use" }, { "path bounds verify: retreat, PASS LEFT OUT FINDS A CITY" } };
+				const CvPlot* pStockCityPlot = NULL;
+				AI_retreatStock(iPass, bPrimary, bAirlift, iMaxPath, iCurrentDanger, pStockCityPlot);
+				bridgedProfileAdd(&aSamples[(bNoUse ? 2 : 0) + ((pStockCityPlot == pBestCityPlot) ? 0 : 1)], 0);
+			}
+#endif
+		}
+		else
+		{
+			pBestPlot = AI_retreatStock(iPass, bPrimary, bAirlift, iMaxPath, iCurrentDanger, pBestCityPlot);
 		}
 
 		if (pBestPlot != NULL)
@@ -15951,6 +16317,12 @@ bool CvUnitAI::AI_pickup(UnitAITypes eUnitAI)
 	pBestPlot = NULL;
 	pBestPickupPlot = NULL;
 
+	// see pathTargetsValuedFirst()
+	const bool bValueFirst = pathTargetsValuedFirst();
+	const int iMaxStepsPerTurn = (bValueFirst ? AI_maxStepsPerTurn() : 1);
+	std::vector<BoundedTarget> aTargets;
+	std::vector<CvPlot*> apTargetPlots;
+
 	for (pLoopCity = GET_PLAYER(getOwnerINLINE()).firstCity(&iLoop); pLoopCity != NULL; pLoopCity = GET_PLAYER(getOwnerINLINE()).nextCity(&iLoop))
 	{
 		if (AI_plotValid(pLoopCity->plot()))
@@ -15979,7 +16351,15 @@ bool CvUnitAI::AI_pickup(UnitAITypes eUnitAI)
 					{
 						if (GET_PLAYER(getOwnerINLINE()).AI_plotTargetMissionAIs(pLoopCity->plot(), MISSIONAI_PICKUP, getGroup()) < ((iCount + (cargoSpace() - 1)) / cargoSpace()))
 						{
-							if (!atPlot(pLoopCity->plot()) && generatePath(pLoopCity->plot(), 0, true, &iPathTurns))
+							if (bValueFirst)
+							{
+								if (!atPlot(pLoopCity->plot()))
+								{
+									AI_addTargetInReach(aTargets, pLoopCity->plot(), iValue * 1000, iMaxStepsPerTurn);
+									apTargetPlots.push_back(pLoopCity->plot());
+								}
+							}
+							else if (!atPlot(pLoopCity->plot()) && generatePath(pLoopCity->plot(), 0, true, &iPathTurns))
 							{
 								iValue *= 1000;
 
@@ -15996,6 +16376,18 @@ bool CvUnitAI::AI_pickup(UnitAITypes eUnitAI)
 					}
 				}
 			}
+		}
+	}
+
+	if (bValueFirst)
+	{
+		CvPlot* pEndTurnPlot;
+		const int iBestTarget = AI_bestTargetInReach(aTargets, pEndTurnPlot);
+
+		if (iBestTarget != -1)
+		{
+			pBestPlot = apTargetPlots[iBestTarget];
+			pBestPickupPlot = pBestPlot;
 		}
 	}
 
