@@ -18,7 +18,8 @@ every plot in the city again. None of that depends on the plot being valued. Whi
 `AI_assignWorkingPlots()` runs, `AI_assignCached()` now works each of those out once and
 keeps it until a worked plot or a specialist count changes
 (`CvCity::getAssignChangeCount()`, advanced by `setWorkingPlot()` and
-`setSpecialistCount()`). Outside `AI_assignWorkingPlots()` nothing is kept.
+`setSpecialistCount()`). [The workers' needs](worker-values-kept.md) use the same cache;
+outside these functions nothing is kept.
 
 ## What differs from stock
 Nothing in the game state.

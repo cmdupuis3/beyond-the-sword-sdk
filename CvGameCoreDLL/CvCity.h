@@ -1137,6 +1137,7 @@ protected:
 	bool*	m_abYieldRankValid;
 	int*	m_aiCommerceRank;
 	bool*	m_abCommerceRankValid;
+	int m_iWorldWonderKinds;	// world wonder buildings the city has, obsolete ones too: see hasActiveWorldWonder(); not saved
 	int m_iAssignChangeCount;	// advances whenever a worked plot or a specialist count changes; not saved
 	bool m_bBestBuildDirty;		// see CvCityAI::AI_isBestBuildKept(); not saved
 

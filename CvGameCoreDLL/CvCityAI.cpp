@@ -246,14 +246,7 @@ void CvCityAI::AI_assignWorkingPlots()
 
 	// From here to the end, the city-wide values AI_yieldValue() works from are kept from
 	// one change of the assignment to the next: see AI_assignCached().
-	struct AssignCacheScope
-	{
-		bool& bActive;
-		~AssignCacheScope() { bActive = false; }
-	} kAssignCacheScope = { m_bAssignCacheActive };
-
-	m_bAssignCacheActive = true;
-	m_iAssignCacheChangeCount = -1;
+	AssignCacheScope kAssignCacheScope(*this);
 
 	// remove all assigned plots if we automated (see AI_isAssignedFromScratch(): an AI city
 	// mostly keeps them and improves on them)
@@ -437,7 +430,9 @@ int CvCityAI::AI_calculateAssignCached(AssignCacheTypes eType)
 // plot in the city again. None of that depends on the plot being valued, only on what the
 // city is working now. So while AI_assignWorkingPlots() runs, each value is worked out
 // once and kept until a worked plot or a specialist count changes, which
-// CvCity::getAssignChangeCount() reports. Outside AI_assignWorkingPlots() nothing is kept.
+// CvCity::getAssignChangeCount() reports. AI_updateBestBuild() and AI_updateWorkersNeededHere()
+// value the city's plots one after the other too, and keep the values in the same way (an
+// AssignCacheScope). Outside these three functions nothing is kept.
 //
 int CvCityAI::AI_assignCached(AssignCacheTypes eType)
 {
@@ -3324,7 +3319,8 @@ int CvCityAI::AI_buildingValueThreshold(BuildingTypes eBuilding, int iFocusFlags
 
 				for (iI = 0; iI < GC.getNumUnitCombatInfos(); iI++)
 				{
-					if (canTrain((UnitCombatTypes)iI))
+					// what the building gives first: few give any, and canTrain() goes through every unit
+					if ((kBuilding.getUnitCombatFreeExperience(iI) != 0) && canTrain((UnitCombatTypes)iI))
 					{
 						iValue += (kBuilding.getUnitCombatFreeExperience(iI) * ((iHasMetCount > 0) ? 6 : 3));
 					}
@@ -4423,15 +4419,12 @@ int CvCityAI::AI_buildingValueThreshold(BuildingTypes eBuilding, int iFocusFlags
 //		}
 //	}
 
-	if (!canConstruct(eBuilding))
+	// the population first: in a larger city the answer to canConstruct() makes no difference
+	if ((getPopulation() < 6) && !AI_canConstructKept(eBuilding))
 	{
 		//This building is being constructed in some special way, 
 		//reduce the value for small cities.
-		if (getPopulation() < 6)
-		{
-			iValue /= (8 - getPopulation());
-		}
-		
+		iValue /= (8 - getPopulation());
 	}
 
 	return std::max(0, iValue);
@@ -4690,7 +4683,7 @@ int CvCityAI::AI_neededDefenders()
 
 	iDefenders = 1;
 	
-	if (hasActiveWorldWonder() || isCapital())
+	if (isCapital() || hasActiveWorldWonder())
 	{
 		iDefenders++;
 	}
@@ -5500,6 +5493,7 @@ void CvCityAI::AI_updateBestBuild()
 		int& iDepth;
 		~YieldValueContextScope() { iDepth--; }
 	} kYieldValueContextScope = { m_iYieldValueContextDepth };
+	AssignCacheScope kAssignCacheScope(*this);	// and what AI_assignCached() keeps
 	
 	
 	CvPlot* pLoopPlot;
@@ -8070,16 +8064,21 @@ int CvCityAI::AI_plotValue(CvPlot* pPlot, bool bAvoidGrowth, bool bRemove, bool 
 
 	if (eFinalImprovement != NO_IMPROVEMENT)
 	{
-		int aiFinalYields[NUM_YIELD_TYPES];
-		int aiCurrentYields[NUM_YIELD_TYPES];
-		pPlot->calculateImprovementYieldChanges(aiFinalYields, eFinalImprovement, getOwnerINLINE());
-		pPlot->calculateImprovementYieldChanges(aiCurrentYields, eCurrentImprovement, getOwnerINLINE());
-		for (iI = 0; iI < NUM_YIELD_TYPES; iI++)
+		// most improvements do not grow into another: the final yields are then the ones just valued
+		int iFinalYieldValue = iYieldValue;
+		if (eFinalImprovement != eCurrentImprovement)
 		{
-			iYieldDiff = (aiFinalYields[iI] - aiCurrentYields[iI]);
-			aiYields[iI] += iYieldDiff;
+			int aiFinalYields[NUM_YIELD_TYPES];
+			int aiCurrentYields[NUM_YIELD_TYPES];
+			pPlot->calculateImprovementYieldChanges(aiFinalYields, eFinalImprovement, getOwnerINLINE());
+			pPlot->calculateImprovementYieldChanges(aiCurrentYields, eCurrentImprovement, getOwnerINLINE());
+			for (iI = 0; iI < NUM_YIELD_TYPES; iI++)
+			{
+				iYieldDiff = (aiFinalYields[iI] - aiCurrentYields[iI]);
+				aiYields[iI] += iYieldDiff;
+			}
+			iFinalYieldValue = (AI_yieldValue(aiYields, NULL, bAvoidGrowth, bRemove, bIgnoreFood, bIgnoreGrowth, bIgnoreStarvation) * 100);
 		}
-		int iFinalYieldValue = (AI_yieldValue(aiYields, NULL, bAvoidGrowth, bRemove, bIgnoreFood, bIgnoreGrowth, bIgnoreStarvation) * 100);
 		
 		if (iFinalYieldValue > iYieldValue)
 		{
@@ -9960,6 +9959,8 @@ void CvCityAI::AI_changeWorkersHave(int iChange)
 //This needs to be serialized for human workers.
 void CvCityAI::AI_updateWorkersNeededHere()
 {
+	PROFILE_FUNC();
+
 	// the city-wide inputs of AI_yieldValue() are kept until this function returns
 	AI_beginYieldValueContext();
 	struct YieldValueContextScope
@@ -9967,6 +9968,7 @@ void CvCityAI::AI_updateWorkersNeededHere()
 		int& iDepth;
 		~YieldValueContextScope() { iDepth--; }
 	} kYieldValueContextScope = { m_iYieldValueContextDepth };
+	AssignCacheScope kAssignCacheScope(*this);	// and what AI_assignCached() keeps
 
 	CvPlot* pLoopPlot;
 	

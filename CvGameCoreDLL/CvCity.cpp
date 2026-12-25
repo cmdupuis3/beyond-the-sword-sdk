@@ -525,6 +525,7 @@ void CvCity::reset(int iID, PlayerTypes eOwner, int iX, int iY, bool bConstructo
 
 	m_bPopulationRankValid = false;
 	m_iAssignChangeCount = 0;
+	m_iWorldWonderKinds = 0;
 	m_iPopulationRank = -1;
 
 	for (iI = 0; iI < NUM_YIELD_TYPES; iI++)
@@ -5007,18 +5008,24 @@ int CvCity::getNumActiveBuilding(BuildingTypes eIndex) const
 }
 
 
+// Asked for every unit that may guard a city (CvCityAI::AI_neededDefenders()), and most
+// cities have no world wonder. m_iWorldWonderKinds says how many kinds this one has, so that
+// the buildings are looked through only for a city that has one, and no further than its last.
+// getNumWorldWonders() does not do: it leaves out classes that are not limited.
 bool CvCity::hasActiveWorldWonder() const
 {
 	int iI;
+	int iLeft = m_iWorldWonderKinds;
 
-	for (iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+	for (iI = 0; (iLeft > 0) && (iI < GC.getNumBuildingInfos()); iI++)
 	{
-		if (isWorldWonderClass((BuildingClassTypes)(GC.getBuildingInfo((BuildingTypes)iI).getBuildingClassType())))
+		if (getNumRealBuilding((BuildingTypes)iI) > 0 && isWorldWonderClass((BuildingClassTypes)(GC.getBuildingInfo((BuildingTypes)iI).getBuildingClassType())))
 		{
-			if (getNumRealBuilding((BuildingTypes)iI) > 0 && !(GET_TEAM(getTeam()).isObsoleteBuilding((BuildingTypes)iI)))
+			if (!(GET_TEAM(getTeam()).isObsoleteBuilding((BuildingTypes)iI)))
 			{
 				return true;
 			}
+			iLeft--;
 		}
 	}
 
@@ -10221,6 +10228,12 @@ void CvCity::setNumRealBuildingTimed(BuildingTypes eIndex, int iNewValue, bool b
 	{
 		iOldNumBuilding = getNumBuilding(eIndex);
 
+		// see hasActiveWorldWonder()
+		if (((iNewValue > 0) != (m_paiNumRealBuilding[eIndex] > 0)) && isWorldWonderClass((BuildingClassTypes)(GC.getBuildingInfo(eIndex).getBuildingClassType())))
+		{
+			m_iWorldWonderKinds += ((iNewValue > 0) ? 1 : -1);
+		}
+
 		m_paiNumRealBuilding[eIndex] = iNewValue;
 
 		if (getNumRealBuilding(eIndex) > 0)
@@ -12202,6 +12215,14 @@ void CvCity::read(FDataStreamBase* pStream)
 	pStream->Read(GC.getNumUnitCombatInfos(), m_paiUnitCombatFreeExperience);
 	pStream->Read(GC.getNumPromotionInfos(), m_paiFreePromotionCount);
 	pStream->Read(GC.getNumBuildingInfos(), m_paiNumRealBuilding);
+	m_iWorldWonderKinds = 0;	// not saved: see hasActiveWorldWonder()
+	for (int iBuilding = 0; iBuilding < GC.getNumBuildingInfos(); iBuilding++)
+	{
+		if ((m_paiNumRealBuilding[iBuilding] > 0) && isWorldWonderClass((BuildingClassTypes)(GC.getBuildingInfo((BuildingTypes)iBuilding).getBuildingClassType())))
+		{
+			m_iWorldWonderKinds++;
+		}
+	}
 	pStream->Read(GC.getNumBuildingInfos(), m_paiNumFreeBuilding);
 
 	pStream->Read(NUM_CITY_PLOTS, m_pabWorkingPlot);
