@@ -9,6 +9,9 @@
 
 class CvCity;
 
+struct BoundedTarget;	// see CvUnitAI.cpp
+struct RetreatCity;
+
 // final: nothing derives from it, so a call through a CvUnitAI is bound at compile time
 class CvUnitAI final : public CvUnit
 {
@@ -232,6 +235,10 @@ protected:
 	const std::vector<int>* AI_plotValidScanList() const;
 	int AI_maxStepsPerTurn() const;
 	int AI_minPathTurns(const CvPlot* pPlot, int iMaxStepsPerTurn) const;
+	void AI_addTargetInReach(std::vector<BoundedTarget>& aTargets, CvPlot* pPlot, int iValue, int iMaxStepsPerTurn) const;
+	int AI_bestTargetInReach(std::vector<BoundedTarget>& aTargets, CvPlot*& pEndTurnPlot) const;
+	CvPlot* AI_retreatStock(int iPass, bool bPrimary, bool bAirlift, int iMaxPath, int iCurrentDanger, const CvPlot*& pBestCityPlot);
+	CvPlot* AI_retreatNearest(const std::vector<RetreatCity>& aCities, int iPass, int iMaxPath, int iCurrentDanger, bool& bDangerRefused, const CvPlot*& pBestCityPlot) const;
 	int AI_exploreRangeValue(CvPlot* pPlot, int iValue, int iDX, int iDY, int iSearchRange, int iImpassableCount);
 
 	int AI_finalOddsThreshold(CvPlot* pPlot, int iOddsThreshold);

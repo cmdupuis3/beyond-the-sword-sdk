@@ -78,6 +78,8 @@
 | [A player given units is alive when its turn comes](players-alive-at-their-turn.md) | 1 | not measured | not measured | low |
 | [Worked plots redrawn when they come into sight](worked-plots-redrawn-in-sight.md) | 1 | not measured | not measured | low |
 | [AI choices draw from streams of their own](ai-random-streams.md) | 2 | not measured | not measured | low |
+| [Pillage, carrier, escort and pickup targets valued before their path](path-targets-valued-first.md) | 2 | grows | late | low |
+| [Retreats look for the nearest city first](retreat-nearest-city-first.md) | 2 | grows | late | low |
 | [Idle units at peace keep their decision](idle-units-kept.md) | 2 | flat | not measured | low |
 | [Explorers look for paths from the best plot down](explore-best-first.md) | 2 | flat | not measured | low |
 | [Workers act as a team](worker-teams.md) | 2 | not measured | not measured | low |
