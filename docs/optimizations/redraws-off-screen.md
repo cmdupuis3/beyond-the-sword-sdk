@@ -7,7 +7,7 @@
 | Scales with map size | flat |
 | Scales with game era | late |
 | Value | medium |
-| Commits | not committed yet |
+| Commits | `61fa191` |
 
 ## What it does
 The exe takes 10 ms on a huge map to redraw a plot global warming turned to desert, 0.6 ms for

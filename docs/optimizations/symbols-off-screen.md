@@ -7,7 +7,7 @@
 | Scales with map size | grows |
 | Scales with game era | late |
 | Value | medium |
-| Commits | `169e8db` |
+| Commits | `169e8db`, `61fa191` |
 
 ## What it does
 [Yield and route symbols made once per draw](symbols-once-per-draw.md) keeps a plot's

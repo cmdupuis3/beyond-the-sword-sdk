@@ -7,7 +7,7 @@
 | Scales with map size | grows |
 | Scales with game era | late |
 | Value | medium |
-| Commits | `7ba0dbc`; measured with `b57b982` |
+| Commits | `7ba0dbc`, `61fa191`; measured with `b57b982` |
 
 ## What it does
 Before it draws, the exe asks every city and every plot whether its layout has to be made
