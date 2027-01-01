@@ -105,6 +105,8 @@ public:
 	bool isStockLayoutUpdates() const;		// the STOCK_LAYOUT_UPDATES define: do as stock does
 	bool isLayoutAtOnce(const CvPlot* pPlot) const;
 	bool isNearCamera(const CvPlot* pPlot) const;
+	bool isInCameraRange(const CvPlot* pPlot, bool bGlobeView) const;
+	void getCameraRange(int& iRangeX, int& iRangeY) const;
 	bool takeLayoutUpdate(bool bCity) const;
 	void resetLayoutUpdates();
 #ifdef BRIDGED_PROFILE
@@ -121,6 +123,28 @@ public:
 	void setSymbolsDirty()					{ m_bSymbolsDirty = true; }
 	void setSymbolsStale()					{ m_bSymbolsStale = true; }
 	void updateDeferredSymbols();
+
+	// Terrain and trees that changed while CvGame::update() ran and are to be redrawn by the
+	// exe later: see CvMap::redrawWaiting().
+	bool isRedrawsHeld() const;
+	void holdTerrainRedraw(CvPlot* pPlot);
+	void holdTreeRedraw(CvPlot* pPlot);
+	void redrawWaiting(bool bFrame);
+	void redrawBeforeFrame()
+	{
+		if (!m_bSymbolsDeferred)
+		{
+			if (m_bRedrawsWaiting)
+			{
+				redrawWaiting(true);
+			}
+			if (m_bSymbolsDirty)
+			{
+				updateSymbolsNearCamera();
+			}
+		}
+	}
+	void updateSymbolsNearCamera();
 	DllExport void updateMinimapColor();															// Exposed to Python
 	void updateSight(bool bIncrement);
 	void updateIrrigated();
@@ -459,6 +483,16 @@ protected:
 	bool m_bSymbolsDirty;			// some plot has a symbol update waiting
 	bool m_bSymbolsStale;			// some plot's symbols were not made because nobody could see them
 	int m_iSymbolsNext;				// the plot updateDeferredSymbols() starts from: see there
+	const CvPlot* m_pSymbolsLookAt;	// where the camera was when updateSymbolsNearCamera() last looked
+
+	// see redrawWaiting(); not saved
+	std::vector<CvPlot*> m_apTerrainRedraws;
+	std::vector<CvPlot*> m_apTreeRedraws;
+	bool m_bRedrawsWaiting;			// one of the two has a plot in it
+	bool m_bTreeRedrawsDue;			// the trees have waited long enough: a few are made before each frame
+	int m_iTreeRedrawsTurn;			// the game turn the first of them began to wait
+	const CvPlot* m_pRedrawLookAt;	// where the camera was when it was last asked
+	DWORD m_uiRedrawTime;
 
 	// see isAnyRevealedGoody(); not saved
 	mutable int m_aiRevealedGoodyPlots[MAX_TEAMS];	// per team: the plots it takes to have a goody hut

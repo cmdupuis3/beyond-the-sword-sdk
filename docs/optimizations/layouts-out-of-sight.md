@@ -18,7 +18,8 @@ most are. That frame is about three quarters of the time the exe keeps between t
 of `CvGame::update()`, up to 1.7 s on the huge map late in the game.
 
 - A city or plot the active team can see says yes at once, as before (since then only if
-  it is also near the camera: see [layouts off the screen](layouts-off-screen.md)). One in the fog says
+  it is also near the camera: see [layouts off the screen](layouts-off-screen.md)). One in the fog
+  near the camera says yes at once too (not in the globe view). Any other in the fog says
   yes only within an allowance of 2 cities and 16 plots for each call of
   `CvGame::update()` (`CvMap::takeLayoutUpdate()`); the rest stay marked and are made in
   the frames that follow, during the player's own turn.
@@ -30,7 +31,8 @@ of `CvGame::update()`, up to 1.7 s on the huge map late in the game.
 
 ## What differs from stock
 Nothing in the game state. A city in the fog can be drawn at its former size, and a fogged
-plot with its former look, for some seconds after a round of AI turns: with a hundred
+plot with its former look, at the edges of a screen zoomed far out and in the globe view,
+for some seconds after a round of AI turns: with a hundred
 cities waiting, about twelve seconds at the stock four calls a second. City billboards
 (name, size, what is being built) are not held back.
 
@@ -47,6 +49,14 @@ The huge runs were pairs, with the switch and without; the machine was busier fo
 second pair. The slowest huge turn went from 1.6 s to 0.9 s. On the standard map the exe
 draws only seven times in the game.
 
+## Looked at frame by frame
+Turn-400 save, human player driven by a script. Until 2026-12-31 a fogged city near the camera
+waited its turn too, and its buildings could appear some 0.4 s after a camera jump. Now the first
+frame was complete in 7 jumps of 7. That frame took 32 to 225 ms (median 89) soon after a turn,
+against 30 to 59 ms (median 35) with the plots left waiting.
+All-AI turns 401-500: the exe's time between calls of `update()` 9.1 s before, 9.9 and 10.1 s now,
+as the fogged plots around the camera are made each time; same state hashes.
+
 ## Not checked
-A game with a human in it, and the map as drawn. Watch for a city or an improvement in the
-fog that never catches up, and for one in view that is drawn late.
+The globe view, and the widest zoom: watch for a city or an improvement in the fog that never
+catches up.

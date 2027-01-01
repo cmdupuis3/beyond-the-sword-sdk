@@ -124,6 +124,10 @@ void CvMap::uninit()
 	SAFE_DELETE_ARRAY(m_paiNumBonus);
 	SAFE_DELETE_ARRAY(m_paiNumBonusOnLand);
 
+	m_apTerrainRedraws.clear();		// see redrawWaiting()
+	m_apTreeRedraws.clear();
+	m_bRedrawsWaiting = false;
+
 	SAFE_DELETE_ARRAY(m_pMapPlots);
 	m_bCoastDirty = true;
 
@@ -143,6 +147,11 @@ void CvMap::reset(CvMapInitData* pInitInfo)
 	m_bSymbolsDirty = false;
 	m_bSymbolsStale = false;
 	m_iSymbolsNext = 0;
+	m_pSymbolsLookAt = NULL;
+	m_bTreeRedrawsDue = false;
+	m_iTreeRedrawsTurn = 0;
+	m_pRedrawLookAt = NULL;
+	m_uiRedrawTime = 0;
 	m_bRevealedGoodyCounted = false;
 	m_iCityLayoutUpdates = 0;
 	m_iPlotLayoutUpdates = 0;
@@ -508,9 +517,18 @@ void CvMap::resetLayoutUpdates()
 // camera comes to them: the exe asks again before every frame.
 // LAYOUTS_IN_SIGHT_AT_ONCE=1 makes everything in sight at once, as before.
 //
+// One in the fog near the camera is made at once as well, if the active team knows the plot:
+// it is drawn, and waiting its turn it was seen to change after the camera had jumped to it
+// (a city without its buildings). Not so in the globe view, where every plot would be near.
+//
 bool CvMap::isLayoutAtOnce(const CvPlot* pPlot) const
 {
-	return (pPlot->isActiveVisible(true) && isNearCamera(pPlot));
+	if (pPlot->isActiveVisible(true))
+	{
+		return isNearCamera(pPlot);
+	}
+
+	return (pPlot->isRevealed(GC.getGameINLINE().getActiveTeam(), true) && isInCameraRange(pPlot, false));
 }
 
 
@@ -521,7 +539,6 @@ bool CvMap::isLayoutAtOnce(const CvPlot* pPlot) const
 // fixed one, wider than the view at the zoom a game starts with; the defines of the same
 // names change it. With the camera zoomed far out, the plots at the edges of the screen are
 // beyond it and wait for their turn. In the globe view every plot is near.
-// The camera is looked up once per clock tick, so a frame's questions share one answer.
 //
 static const int LAYOUT_CAMERA_RANGE_X = 14;
 static const int LAYOUT_CAMERA_RANGE_Y = 9;
@@ -529,41 +546,45 @@ static const int LAYOUT_CAMERA_RANGE_Y = 9;
 bool CvMap::isNearCamera(const CvPlot* pPlot) const
 {
 	static int iInSight = -1;
-	static int iRangeX = LAYOUT_CAMERA_RANGE_X;
-	static int iRangeY = LAYOUT_CAMERA_RANGE_Y;
-	static DWORD uiTime = 0;
-	static const CvPlot* pLookAt = NULL;
 
 	if (iInSight == -1)
 	{
 		iInSight = ((GC.getDefineINT("LAYOUTS_IN_SIGHT_AT_ONCE") != 0) ? 1 : 0);
-
-		if (GC.getDefineINT("LAYOUT_CAMERA_RANGE_X") > 0)
-		{
-			iRangeX = GC.getDefineINT("LAYOUT_CAMERA_RANGE_X");
-		}
-		if (GC.getDefineINT("LAYOUT_CAMERA_RANGE_Y") > 0)
-		{
-			iRangeY = GC.getDefineINT("LAYOUT_CAMERA_RANGE_Y");
-		}
 	}
 
-	if (iInSight != 0)
+	return ((iInSight != 0) || isInCameraRange(pPlot, true));
+}
+
+
+void CvMap::getCameraRange(int& iRangeX, int& iRangeY) const
+{
+	static int iX = 0;
+	static int iY = 0;
+
+	if (iX == 0)
 	{
-		return true;
+		iY = ((GC.getDefineINT("LAYOUT_CAMERA_RANGE_Y") > 0) ? GC.getDefineINT("LAYOUT_CAMERA_RANGE_Y") : LAYOUT_CAMERA_RANGE_Y);
+		iX = ((GC.getDefineINT("LAYOUT_CAMERA_RANGE_X") > 0) ? GC.getDefineINT("LAYOUT_CAMERA_RANGE_X") : LAYOUT_CAMERA_RANGE_X);
 	}
 
-	const DWORD uiNow = GetTickCount();
+	iRangeX = iX;
+	iRangeY = iY;
+}
 
-	if ((uiNow != uiTime) || (uiTime == 0))
-	{
-		uiTime = uiNow;
-		pLookAt = (gDLL->getEngineIFace()->isGlobeviewUp() ? NULL : gDLL->getInterfaceIFace()->getLookAtPlot());
-	}
+
+// The same without the define; bGlobeView is the answer for the globe view. The camera is
+// asked each time: an answer kept for a clock tick could be the one from before a jump.
+bool CvMap::isInCameraRange(const CvPlot* pPlot, bool bGlobeView) const
+{
+	int iRangeX;
+	int iRangeY;
+	getCameraRange(iRangeX, iRangeY);
+
+	const CvPlot* pLookAt = (gDLL->getEngineIFace()->isGlobeviewUp() ? NULL : gDLL->getInterfaceIFace()->getLookAtPlot());
 
 	if (pLookAt == NULL)
 	{
-		return true;
+		return bGlobeView;
 	}
 
 	return ((xDistance(pPlot->getX_INLINE(), pLookAt->getX_INLINE()) <= iRangeX) &&
@@ -669,9 +690,9 @@ bool CvMap::isStockSymbolUpdates() const
 // made at once: making them is the exe's work, 0.1 to 0.4 ms a plot on a huge map, and after
 // a round of AI turns late in a game some hundred plots wait, nearly all of them off the
 // screen. Those take their turn, SYMBOL_PLOTS_PER_UPDATE (8 if not set) for each call, from
-// the plot after the last one made; this is called every time CvGame::update() returns, so
-// a plot that is waiting is made in the call after the camera comes near it. Feature
-// graphics are not held back.
+// the plot after the last one made. Those the camera comes near in the meantime are made
+// before the frame that shows them: see updateSymbolsNearCamera(). Trees wait in a list of
+// their own: see redrawWaiting().
 //
 // SYMBOLS_OFF_SCREEN_AT_ONCE: a global define that makes them all at once, as before;
 // STOCK_SYMBOL_UPDATES does too.
@@ -763,6 +784,223 @@ void CvMap::updateDeferredSymbols()
 		bridgedProfileAdd(&aSamples[2], 0, iWaiting);
 #endif
 	}
+}
+
+
+// Called before each frame, by way of the exe's questions about layouts (see redrawWaiting()),
+// while symbols are waiting: when the camera has moved to another plot, those around it are
+// made. CvGame::update() runs only some four times a second, and after a click on the minimap
+// the roads, and the trees that make room for them, were seen to change. In the globe view
+// they are left to updateDeferredSymbols().
+void CvMap::updateSymbolsNearCamera()
+{
+	const CvPlot* pLookAt = gDLL->getInterfaceIFace()->getLookAtPlot();
+
+	if ((pLookAt == m_pSymbolsLookAt) || (pLookAt == NULL))
+	{
+		return;
+	}
+	m_pSymbolsLookAt = pLookAt;
+
+	if (gDLL->getEngineIFace()->isGlobeviewUp())
+	{
+		return;
+	}
+
+	PROFILE_FUNC();
+
+	int iRangeX;
+	int iRangeY;
+	getCameraRange(iRangeX, iRangeY);
+
+	for (int iDX = -iRangeX; iDX <= iRangeX; iDX++)
+	{
+		for (int iDY = -iRangeY; iDY <= iRangeY; iDY++)
+		{
+			CvPlot* pLoopPlot = plotXY(pLookAt->getX_INLINE(), pLookAt->getY_INLINE(), iDX, iDY);
+
+			if ((pLoopPlot != NULL) && pLoopPlot->isDeferredSymbolsWaiting() && pLoopPlot->updateDeferredSymbols())
+			{
+				m_bSymbolsStale = true;
+			}
+		}
+	}
+}
+
+
+//
+// Redraws of terrain and of trees put off until the exe has the screen.
+//
+// Global warming turns a few plots a turn to desert late in a game with nuclear weapons, and
+// the exe takes 10 ms on a huge map to redraw the ground of each (RebuildPlot). Forests and
+// jungles are cut down and grow, and the exe takes 0.6 ms a plot for the trees
+// (RebuildTileArt) and, at the end of a game turn in which any changed, some 6 ms more to
+// bring the minimap up to date. While CvGame::update() runs, such a plot is only put on one
+// of two lists.
+//
+// What must not be seen is a plot that changes its look after the camera has come to it. A
+// click on the minimap moves the camera there in a single frame, and CvGame::update() is
+// called only some four times a second during a human's turn, so looking at the lists there
+// is not enough. The exe asks every plot with a layout about it before each frame
+// (CvPlot::isLayoutDirty()), when the camera is already where the frame will show it, and
+// that is where redrawWaiting(true) is called from.
+//
+// (All of this was looked at frame by frame: docs/optimizations/redraws-off-screen.md.)
+//
+// Trees redrawn at that point are right in the same frame. So they wait until the camera is
+// within REDRAW_CAMERA_RANGE plots, which is wider than the view at any zoom short of the
+// globe view, or until the first of them has waited TREE_REDRAW_TURNS game turns, for the
+// sake of the minimap.
+//
+// The ground redrawn at that point is right only in the frame after. So it does not wait for
+// the camera: what is near it or in sight of the active team is redrawn before
+// CvGame::update() returns, and the rest before the next frames, a plot or more for each,
+// which is over some tenths of a second after the turn has begun.
+//
+// REDRAWS_AT_ONCE: a global define that has everything redrawn when it changes, as before;
+// STOCK_SYMBOL_UPDATES does too.
+//
+static const int REDRAW_CAMERA_RANGE = 25;
+static const int TREE_REDRAW_TURNS = 10;
+static const double TERRAIN_REDRAW_MS_PER_FRAME = 8.0;
+static const double TREE_REDRAW_MS_PER_FRAME = 3.0;
+
+bool CvMap::isRedrawsHeld() const
+{
+	static int iAtOnce = -1;
+
+	if (iAtOnce == -1)
+	{
+		iAtOnce = ((GC.getDefineINT("REDRAWS_AT_ONCE") != 0) ? 1 : 0);
+	}
+
+	return ((iAtOnce == 0) && m_bSymbolsDeferred);
+}
+
+void CvMap::holdTerrainRedraw(CvPlot* pPlot)
+{
+	if (std::find(m_apTerrainRedraws.begin(), m_apTerrainRedraws.end(), pPlot) == m_apTerrainRedraws.end())
+	{
+		m_apTerrainRedraws.push_back(pPlot);
+	}
+	m_bRedrawsWaiting = true;
+}
+
+void CvMap::holdTreeRedraw(CvPlot* pPlot)
+{
+	if (m_apTreeRedraws.empty())
+	{
+		m_iTreeRedrawsTurn = GC.getGameINLINE().getGameTurn();
+		m_bTreeRedrawsDue = false;
+	}
+	if (!pPlot->isTreeRedrawWaiting())
+	{
+		pPlot->setTreeRedrawWaiting(true);
+		m_apTreeRedraws.push_back(pPlot);
+	}
+	m_bRedrawsWaiting = true;
+}
+
+static double redrawMsSince(const LARGE_INTEGER& kStart)
+{
+	LARGE_INTEGER kFrequency;
+	LARGE_INTEGER kNow;
+	QueryPerformanceFrequency(&kFrequency);
+	QueryPerformanceCounter(&kNow);
+	return ((double)(kNow.QuadPart - kStart.QuadPart) * 1000.0 / (double)kFrequency.QuadPart);
+}
+
+// bFrame: the exe is about to draw a frame (it asks many plots for each, and only the first
+// question finds something to do). Otherwise CvGame::update() is about to return.
+void CvMap::redrawWaiting(bool bFrame)
+{
+	if (!m_bRedrawsWaiting)
+	{
+		return;
+	}
+
+	// in the globe view every plot is near
+	const CvPlot* pLookAt = (gDLL->getEngineIFace()->isGlobeviewUp() ? NULL : gDLL->getInterfaceIFace()->getLookAtPlot());
+	const DWORD uiNow = GetTickCount();
+	const bool bMoved = (!bFrame || (pLookAt != m_pRedrawLookAt));
+
+	if (!bMoved && (uiNow == m_uiRedrawTime))
+	{
+		return;
+	}
+	m_pRedrawLookAt = pLookAt;
+	m_uiRedrawTime = uiNow;
+	m_bRedrawsWaiting = false;		// nothing below comes back here
+
+	PROFILE_FUNC();
+
+	const bool bAll = ((pLookAt == NULL) || gDLL->GetWorldBuilderMode());
+
+	if (!m_apTreeRedraws.empty() && ((GC.getGameINLINE().getGameTurn() - m_iTreeRedrawsTurn) >= TREE_REDRAW_TURNS))
+	{
+		m_bTreeRedrawsDue = true;
+	}
+
+	for (int iList = 0; iList < 2; iList++)
+	{
+		const bool bTrees = (iList == 1);
+		std::vector<CvPlot*>& apWaiting = (bTrees ? m_apTreeRedraws : m_apTerrainRedraws);
+		const double fMost = (bTrees ? TREE_REDRAW_MS_PER_FRAME : TERRAIN_REDRAW_MS_PER_FRAME);
+		bool bInTurn = (bFrame && (!bTrees || m_bTreeRedrawsDue));
+		LARGE_INTEGER kStart;
+		size_t iKept = 0;
+
+		QueryPerformanceCounter(&kStart);
+
+		for (size_t iI = 0; iI < apWaiting.size(); iI++)
+		{
+			CvPlot* pPlot = apWaiting[iI];
+
+			if (bTrees && !pPlot->isTreeRedrawWaiting())
+			{
+				continue;		// made in the meantime: see CvPlot::updateFeatureSymbol()
+			}
+
+			const bool bNear = (bAll || (stepDistance(pPlot->getX_INLINE(), pPlot->getY_INLINE(), pLookAt->getX_INLINE(), pLookAt->getY_INLINE()) <= REDRAW_CAMERA_RANGE) ||
+				(!bTrees && pPlot->isActiveVisible(false)));
+
+			if (!bNear)
+			{
+				if (!bInTurn)
+				{
+					apWaiting[iKept++] = pPlot;
+					continue;
+				}
+			}
+#ifdef BRIDGED_PROFILE
+			static BridgedProfileSample aSamples[2][3] = {
+				{ { "redraw, terrain: near or in sight, as update returns" }, { "redraw, terrain: in its turn, before a frame" }, { "redraw, terrain: THE CAMERA CAME TO IT" } },
+				{ { "redraw, trees: near, as update returns" }, { "redraw, trees: in its turn, before a frame" }, { "redraw, trees: the camera came to it" } } };
+			BridgedProfileManual kTimer(&aSamples[iList][!bNear ? 1 : (bFrame ? 2 : 0)]);
+#endif
+			if (bTrees)
+			{
+				pPlot->updateFeatureSymbol();
+			}
+			else
+			{
+				gDLL->getEngineIFace()->RebuildPlot(pPlot->getX_INLINE(), pPlot->getY_INLINE(), false, true);
+			}
+
+			if (!bNear && (redrawMsSince(kStart) >= fMost))
+			{
+				bInTurn = false;
+			}
+		}
+
+		apWaiting.resize(iKept);
+	}
+
+	if (m_apTreeRedraws.empty())
+	{
+		m_bTreeRedrawsDue = false;
+	}
+	m_bRedrawsWaiting = (!m_apTerrainRedraws.empty() || !m_apTreeRedraws.empty());
 }
 
 

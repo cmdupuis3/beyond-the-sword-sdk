@@ -17,9 +17,9 @@ after a round of late AI turns some hundred plots wait, nearly all of them off t
 `CvMap::updateDeferredSymbols()` now makes at once only those near the camera
 (`CvMap::isNearCamera()`, the test [layouts](layouts-off-screen.md) use). The others take
 their turn, 8 plots for each call (`SYMBOL_PLOTS_PER_UPDATE` changes that), going on from
-where the last call stopped. It is called every time `CvGame::update()` returns, so a plot
-that is waiting is made in the call after the camera comes near it; in the globe view all
-are made at once. Feature graphics are not held back.
+where the last call stopped. It is called every time `CvGame::update()` returns. When the
+camera moves in between, the waiting plots around it are made before the next frame
+(`CvMap::updateSymbolsNearCamera()`); in the globe view all are made at once, in the next call. Feature graphics are not held back.
 
 ## What differs from stock
 Nothing in the game state. Yield icons and roads off the screen can show a plot as it was
@@ -42,7 +42,13 @@ In these games nobody plays, `CvGame::update()` returns 12 times in 100 turns an
 waiting plots are never made. With a human the same symbols are made during the human's
 turn, 8 plots a call; what is saved is the wait at the end of the AI's turns.
 
+## Looked at frame by frame
+New railways on every plot of a fogged forest, then a click on the minimap there. The exe itself
+takes some ten frames to lay them and thin the trees, in stock too. Made before the frame (since
+2026-12-31), they begin in the frame of the jump as in stock, and not one or two frames later; the
+last picture is the same.
+
 ## Not checked
-The map as drawn, and a game with a human: watch for yield icons or a road that stay out of
+A long game with a human: watch for yield icons or a road that stay out of
 date on the screen, above all with the camera zoomed far out, and for a stutter while the
 waiting plots are made after a long round of turns.

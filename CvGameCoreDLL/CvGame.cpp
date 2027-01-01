@@ -2640,6 +2640,7 @@ void CvGame::update()
 
 		GC.getMapINLINE().setSymbolsDeferred(false);
 		GC.getMapINLINE().updateDeferredSymbols();
+		GC.getMapINLINE().redrawWaiting(false);
 		GC.getMapINLINE().resetLayoutUpdates();
 
 		startWorkAheadIfWanted();	// last: the workers run while the exe has the time
@@ -6416,7 +6417,8 @@ void CvGame::doGlobalWarming()
 	// redrawn that way as it did before, so this saves time only when a plot is struck twice.
 	// GLOBAL_WARMING_REDRAW_MARK is a global define: set, the plots are not redrawn; their
 	// textures are marked as changed (MarkPlotTextureAsDirty), which takes no time here.
-	// What the exe then shows for such a plot has not been looked at in a game.
+	// The exe then goes on showing the ground as it was before, so that is of use only for
+	// measuring.
 	static int iRedrawMark = -1;
 	if (iRedrawMark == -1)
 	{
@@ -6546,6 +6548,11 @@ void CvGame::doGlobalWarming()
 			{
 				gDLL->getEngineIFace()->MarkPlotTextureAsDirty(apRedrawPlots[i]->getX_INLINE(), apRedrawPlots[i]->getY_INLINE());
 				PROBE_LAP(kLap, "global warming: textures marked as changed")
+				continue;
+			}
+			if (GC.getMapINLINE().isRedrawsHeld())
+			{
+				GC.getMapINLINE().holdTerrainRedraw(apRedrawPlots[i]);	// drawn later: see CvMap::redrawWaiting()
 				continue;
 			}
 			gDLL->getEngineIFace()->RebuildPlot(apRedrawPlots[i]->getX_INLINE(), apRedrawPlots[i]->getY_INLINE(), false, true);

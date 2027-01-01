@@ -182,6 +182,7 @@ void CvPlot::reset(int iX, int iY, bool bConstructorCall)
 	m_bYieldSymbolsSkipped = false;
 	m_bRouteSymbolDirty = false;
 	m_bRouteSymbolForce = false;
+	m_bTreeRedrawWaiting = false;
 	m_bFeatureSymbolStale = false;
 	m_bFlagDirty = false;
 	m_bPlotLayoutDirty = false;
@@ -5447,6 +5448,20 @@ FeatureTypes CvPlot::getFeatureType() const
 }
 
 
+// whether the exe draws the feature as trees on the ground (forest, jungle), or there is none
+static bool isTreesOrNothing(FeatureTypes eFeature)
+{
+	if (eFeature == NO_FEATURE)
+	{
+		return true;
+	}
+
+	const CvArtInfoFeature* pArtInfo = GC.getFeatureInfo(eFeature).getArtInfo();
+
+	return (!pArtInfo->isRiverArt() && (pArtInfo->getTileArtType() == TILE_ART_TYPE_TREES));
+}
+
+
 void CvPlot::setFeatureType(FeatureTypes eNewValue, int iVariety)
 {
 	CvCity* pLoopCity;
@@ -5510,7 +5525,15 @@ void CvPlot::setFeatureType(FeatureTypes eNewValue, int iVariety)
 			updateSeeFromSight(true, true);
 		}
 
-		updateFeatureSymbol();
+		if (GC.getMapINLINE().isRedrawsHeld() && GC.IsGraphicsInitialized() && (m_pFeatureSymbol == NULL) &&
+			isTreesOrNothing(eOldFeature) && isTreesOrNothing(eNewValue) && isFeatureArtSeen())
+		{
+			GC.getMapINLINE().holdTreeRedraw(this);	// drawn later: see CvMap::redrawWaiting()
+		}
+		else
+		{
+			updateFeatureSymbol();
+		}
 
 		if (((eOldFeature != NO_FEATURE) && (GC.getFeatureInfo(eOldFeature).getArtInfo()->isRiverArt())) || 
 			  ((getFeatureType() != NO_FEATURE) && (GC.getFeatureInfo(getFeatureType()).getArtInfo()->isRiverArt())))
@@ -8437,6 +8460,7 @@ void CvPlot::updateFeatureSymbol(bool bForce)
 		return;
 	}
 	m_bFeatureSymbolStale = false;
+	m_bTreeRedrawWaiting = false;
 
 	gDLL->getEngineIFace()->RebuildTileArt(m_iX,m_iY);
 
@@ -9984,6 +10008,8 @@ bool CvPlot::updatePlotBuilder()
 
 bool CvPlot::isLayoutDirty() const
 {
+	GC.getMapINLINE().redrawBeforeFrame();	// see CvMap::redrawWaiting()
+
 	return (m_bPlotLayoutDirty && isLayoutDue());
 }
 

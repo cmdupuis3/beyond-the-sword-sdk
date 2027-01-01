@@ -416,6 +416,8 @@ public:
 
 	void updateFeatureSymbolVisibility(); 
 	void updateFeatureSymbol(bool bForce = false);
+	bool isTreeRedrawWaiting() const				{ return m_bTreeRedrawWaiting; }	// see CvMap::redrawWaiting()
+	void setTreeRedrawWaiting(bool bNewValue)		{ m_bTreeRedrawWaiting = bNewValue; }
 
 	DllExport bool isLayoutDirty() const;							// The plot layout contains bonuses and improvements --- it is, like the city layout, passively computed by LSystems
 	DllExport void setLayoutDirty(bool bDirty);
@@ -522,6 +524,7 @@ protected:
 	bool m_bRouteSymbolDirty:1;		// updateRouteSymbol() is waiting likewise
 	bool m_bRouteSymbolForce:1;		// and has to make the route symbol anew
 	bool m_bFeatureSymbolStale:1;	// the feature has changed, but its graphics were not made: nobody could see them
+	bool m_bTreeRedrawWaiting:1;	// so have its trees, and they are on CvMap's list: see CvMap::redrawWaiting()
 	bool m_bFlagDirty:1;
 	bool m_bPlotLayoutDirty:1;
 	bool m_bLayoutStateWorked:1;
