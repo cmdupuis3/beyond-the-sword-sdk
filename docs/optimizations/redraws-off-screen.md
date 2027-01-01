@@ -45,5 +45,10 @@ Looked at frame by frame in games with a human player driven by a script: after 
 or a camera jump to a plot that had just changed, the first frame was right every time. With the
 look before each frame left out, a quarter of the view changed one frame late.
 
+Tier 3, with [work ahead in the background](work-ahead-in-the-background.md): in such a game all 23
+plots of trees redrawn before a frame were redrawn while the workers ran, and after 27 instant
+camera jumps nothing changed late. In 11 more moves the picture went on changing, as when the
+camera glides, so they show nothing either way.
+
 ## Not checked
-The pinned compiler, multiplayer, tier 3 with work ahead in the background, a flying camera.
+The pinned compiler, multiplayer, the globe view, the widest zoom, a flying camera.
