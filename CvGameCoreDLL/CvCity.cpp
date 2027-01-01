@@ -7523,6 +7523,8 @@ void CvCity::setInfoDirty(bool bNewValue)
 //
 bool CvCity::isLayoutDirty() const
 {
+	GC.getMapINLINE().redrawBeforeFrame();	// see CvMap::redrawWaiting()
+
 	if (!m_bLayoutDirty || !isDrawnForActiveTeam())
 	{
 		return false;

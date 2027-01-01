@@ -39,6 +39,7 @@
 | [Unit AI searches limited to the unit's area](area-limited-unit-searches.md) | 1 | grows | late | medium |
 | [XML lists and technology masks](xml-lists-and-tech-masks.md) | 1 | not measured | late | medium |
 | [Yield and route symbols off the screen made a few at a time](symbols-off-screen.md) | 1 | grows | late | medium |
+| [Warmed ground and changed trees redrawn off the AI's turns](redraws-off-screen.md) | 1 | flat | late | medium |
 | [Yield-value inputs kept for a pass over the city](yield-value-inputs.md) | 1 | not measured | late | medium |
 | [City values kept while workers' needs are worked out](worker-values-kept.md) | 1 | flat | early | medium |
 | [Cities keep their chosen builds](city-keeps-builds.md) | 2 | flat | late | medium |
